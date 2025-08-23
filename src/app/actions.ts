@@ -17,6 +17,8 @@ export async function requestPayout() {
     return { error: 'Your balance is zero.' };
   }
 
+  let accountLinkUrl: string | null = null;
+
   try {
     if (!user.stripeAccountId) {
       const account = await stripe.accounts.create({
@@ -37,8 +39,8 @@ export async function requestPayout() {
         return_url: `${appUrl}/return`,
         type: 'account_onboarding',
       });
-
-      redirect(accountLink.url);
+      
+      accountLinkUrl = accountLink.url;
 
     } else {
       const account = await stripe.accounts.retrieve(user.stripeAccountId);
@@ -49,24 +51,28 @@ export async function requestPayout() {
           return_url: `${appUrl}/return`,
           type: 'account_onboarding',
         });
-        redirect(accountLink.url);
+        accountLinkUrl = accountLink.url;
+      } else {
+        await stripe.transfers.create({
+          amount: user.balance,
+          currency: 'jpy',
+          destination: user.stripeAccountId,
+        });
+
+        await updateUser({ balance: 0 });
+        
+        revalidatePath('/');
+        return { success: 'Payout successful! Your balance has been transferred.' };
       }
-
-      await stripe.transfers.create({
-        amount: user.balance,
-        currency: 'jpy',
-        destination: user.stripeAccountId,
-      });
-
-      await updateUser({ balance: 0 });
-      
-      revalidatePath('/');
-      return { success: 'Payout successful! Your balance has been transferred.' };
     }
   } catch (error) {
     console.error('Payout error:', error);
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
     return { error: `Payout failed: ${errorMessage}` };
+  }
+
+  if (accountLinkUrl) {
+    redirect(accountLinkUrl);
   }
 }
 
