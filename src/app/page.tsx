@@ -5,11 +5,13 @@ import { getUser } from "@/lib/user";
 import { PayoutForm } from "@/components/payout-form";
 import { Logo } from "@/components/icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, AlertTriangle } from "lucide-react";
 import { resetUser as resetUserAction } from "@/app/actions";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default async function Home() {
   const user = await getUser();
+  const isStripeConfigured = !!process.env.STRIPE_SECRET_KEY;
 
   const formattedBalance = new Intl.NumberFormat('ja-JP', {
     style: 'currency',
@@ -57,12 +59,28 @@ export default async function Home() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center gap-6">
-            <p className="text-muted-foreground">
-              {user.stripeAccountId
-                ? "Your Stripe account is connected. You can now receive payouts."
-                : "To receive payouts, you'll need to connect a Stripe account."}
-            </p>
-            <PayoutForm balance={user.balance} />
+            {!isStripeConfigured ? (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Stripe Not Configured</AlertTitle>
+                <AlertDescription>
+                  To enable payouts, you need to add your Stripe secret key to a 
+                  <code className="relative rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold">
+                    .env.local
+                  </code>
+                  file.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <>
+                <p className="text-muted-foreground">
+                  {user.stripeAccountId
+                    ? "Your Stripe account is connected. You can now receive payouts."
+                    : "To receive payouts, you'll need to connect a Stripe account."}
+                </p>
+                <PayoutForm balance={user.balance} />
+              </>
+            )}
           </CardContent>
         </Card>
         <footer className="py-8 text-center text-sm text-muted-foreground">
