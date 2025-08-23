@@ -1,44 +1,76 @@
 // This is a mock in-memory "database" for demonstration purposes.
 // In a real application, you would use a proper database like Firestore, PostgreSQL, etc.
 
-type User = {
+export type User = {
   id: string;
   name: string;
   email: string;
   avatarUrl: string;
-  balance: number; // in JPY
+  balance: number; // in cents
   stripeAccountId: string | null;
 };
 
-// Initialize with a single mock user.
-let mockUser: User = {
-  id: 'user_123',
-  name: 'Satoshi Nakamoto',
-  email: 'satoshi@payout.pilot',
-  avatarUrl: 'https://placehold.co/100x100.png',
-  balance: 50000,
-  stripeAccountId: null,
-};
+// Initialize with two mock users.
+let mockUsers: User[] = [
+  {
+    id: 'user_1',
+    name: 'Satoshi Nakamoto',
+    email: 'satoshi@payout.pilot',
+    avatarUrl: 'https://placehold.co/100x100.png',
+    balance: 50000,
+    stripeAccountId: null,
+  },
+  {
+    id: 'user_2',
+    name: 'Vitalik Buterin',
+    email: 'vitalik@payout.pilot',
+    avatarUrl: 'https://placehold.co/100x100.png',
+    balance: 75000,
+    stripeAccountId: null,
+  }
+];
+
+
+// In this demo, we'll always treat user_1 as the main user 
+// and user_2 as their opponent.
 
 export async function getUser(): Promise<User> {
   // Simulate async database call
-  return Promise.resolve(mockUser);
+  return Promise.resolve(mockUsers[0]);
 }
 
-export async function updateUser(updates: Partial<User>): Promise<User> {
-  mockUser = { ...mockUser, ...updates };
+export async function getOpponent(): Promise<User> {
+    // Simulate async database call
+    return Promise.resolve(mockUsers[1]);
+}
+
+export async function updateUser(updates: Partial<User> & { id: string }): Promise<User> {
+  const userIndex = mockUsers.findIndex(u => u.id === updates.id);
+  if (userIndex !== -1) {
+    mockUsers[userIndex] = { ...mockUsers[userIndex], ...updates };
+  }
   // Simulate async database call
-  return Promise.resolve(mockUser);
+  return Promise.resolve(mockUsers[userIndex]);
 }
 
-export async function resetUser(): Promise<User> {
-    mockUser = {
-        id: 'user_123',
+export async function resetUsers(): Promise<void> {
+    mockUsers = [
+      {
+        id: 'user_1',
         name: 'Satoshi Nakamoto',
         email: 'satoshi@payout.pilot',
         avatarUrl: 'https://placehold.co/100x100.png',
         balance: 50000,
         stripeAccountId: null,
-    };
-    return Promise.resolve(mockUser);
+      },
+      {
+        id: 'user_2',
+        name: 'Vitalik Buterin',
+        email: 'vitalik@payout.pilot',
+        avatarUrl: 'https://placehold.co/100x100.png',
+        balance: 75000,
+        stripeAccountId: null,
+      }
+    ];
+    return Promise.resolve();
 }
