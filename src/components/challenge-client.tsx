@@ -60,9 +60,9 @@ export function ChallengeClient({ user, opponent, isStripeConfigured, resetActio
             {stripePromise && (
               <Elements stripe={stripePromise}>
                 <TypingChallenge user={user} opponent={opponent} gameState={gameState} setGameState={setGameState} />
+                <GameControls gameState={gameState} setGameState={setGameState} user={user} opponent={opponent} />
               </Elements>
             )}
-            <GameControls gameState={gameState} setGameState={setGameState} user={user} opponent={opponent} />
           </div>
         )}
       </main>
