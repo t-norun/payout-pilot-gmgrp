@@ -15,14 +15,17 @@ export function PayoutForm({ balance }: PayoutFormProps) {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const router = useRouter();
-  const isStripeConfigured = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY && process.env.STRIPE_SECRET_KEY;
-
 
   const handlePayout = () => {
     startTransition(async () => {
-      // The server action will either return an object or trigger a redirect.
       const result = await requestPayout();
 
+      if (result?.accountLinkUrl) {
+        // Open Stripe onboarding in a new tab to avoid iframe issues.
+        window.open(result.accountLinkUrl, '_blank');
+        return;
+      }
+      
       if (result?.error) {
         toast({
           variant: 'destructive',

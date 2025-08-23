@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
 import { getUser, updateUser, resetUser as resetUserDb } from '@/lib/user';
@@ -17,10 +16,11 @@ export async function requestPayout() {
     return { error: 'Your balance is zero.' };
   }
 
-  let accountLinkUrl: string | null = null;
-
   try {
-    if (!user.stripeAccountId) {
+    let stripeAccountId = user.stripeAccountId;
+    
+    // 1. Create an account if it doesn't exist
+    if (!stripeAccountId) {
       const account = await stripe.accounts.create({
         type: 'express',
         country: 'JP',
@@ -30,49 +30,39 @@ export async function requestPayout() {
           transfers: { requested: true },
         },
       });
+      stripeAccountId = account.id;
+      await updateUser({ stripeAccountId: stripeAccountId });
+    }
 
-      await updateUser({ stripeAccountId: account.id });
-
+    // 2. Check if onboarding is complete
+    const account = await stripe.accounts.retrieve(stripeAccountId);
+    if (!account.details_submitted) {
+      // Create an account link and return it to the client to open in a new tab.
       const accountLink = await stripe.accountLinks.create({
-        account: account.id,
+        account: stripeAccountId,
         refresh_url: `${appUrl}/refresh`,
         return_url: `${appUrl}/return`,
         type: 'account_onboarding',
       });
-      
-      accountLinkUrl = accountLink.url;
-
-    } else {
-      const account = await stripe.accounts.retrieve(user.stripeAccountId);
-      if (!account.details_submitted) {
-        const accountLink = await stripe.accountLinks.create({
-          account: user.stripeAccountId,
-          refresh_url: `${appUrl}/refresh`,
-          return_url: `${appUrl}/return`,
-          type: 'account_onboarding',
-        });
-        accountLinkUrl = accountLink.url;
-      } else {
-        await stripe.transfers.create({
-          amount: user.balance,
-          currency: 'jpy',
-          destination: user.stripeAccountId,
-        });
-
-        await updateUser({ balance: 0 });
-        
-        revalidatePath('/');
-        return { success: 'Payout successful! Your balance has been transferred.' };
-      }
+      return { accountLinkUrl: accountLink.url };
     }
+    
+    // 3. If onboarding is complete, process the payout
+    await stripe.transfers.create({
+      amount: user.balance,
+      currency: 'jpy',
+      destination: stripeAccountId,
+    });
+
+    await updateUser({ balance: 0 });
+    
+    revalidatePath('/');
+    return { success: 'Payout successful! Your balance has been transferred.' };
+
   } catch (error) {
     console.error('Payout error:', error);
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
     return { error: `Payout failed: ${errorMessage}` };
-  }
-
-  if (accountLinkUrl) {
-    redirect(accountLinkUrl);
   }
 }
 
