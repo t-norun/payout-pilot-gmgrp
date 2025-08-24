@@ -15,6 +15,7 @@ import { resetDemo, createChallenge } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { User } from '@/lib/user';
 import Link from 'next/link';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -36,96 +37,33 @@ export function HomePageClient({ user, isStripeConfigured }: HomePageClientProps
         return <StripeWarning/>
     }
 
-    return (
-        <Elements stripe={stripePromise}>
-            <HomePageContent user={user} />
-        </Elements>
-    );
-}
-
-function HomePageContent({ user }: { user: User }) {
-    const [challengeAmount, setChallengeAmount] = useState(1000); // Default to $10.00
-    
-    const feeAmount = challengeAmount * 0.50;
-    const totalAmount = challengeAmount + feeAmount;
-
+    // This component now only handles the main page layout and challenge creation form.
+    // The payment form logic will be triggered differently, likely via the wallet.
     return (
         <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
             <Header user={user} />
             <main className="flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 p-4">
-                <Card className="w-full shadow-2xl">
-                    <CardHeader className="text-center">
-                        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
-                            <Wallet className="h-10 w-10 text-primary" />
-                        </div>
-                        <CardTitle className="text-3xl font-bold">Set Your Challenge</CardTitle>
-                        <CardDescription>
-                            Select the reward amount. You will be matched with another player wagering the same amount.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex flex-col items-center gap-6 pt-2">
-                        <div className="w-full max-w-sm rounded-lg border p-4">
-                            <div className="text-center">
-                                <p className="text-sm font-medium text-muted-foreground">REWARD</p>
-                                <p className="text-4xl font-bold text-primary">{formatCurrency(challengeAmount)}</p>
-                            </div>
-                        </div>
-
-                        <div className="w-full px-4">
-                            <Slider
-                                defaultValue={[challengeAmount]}
-                                value={[challengeAmount]}
-                                onValueChange={(value) => setChallengeAmount(value[0])}
-                                min={100} // $1.00
-                                max={10000} // $100.00
-                                step={100} // $1.00 increments
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4 text-center text-sm w-full">
-                            <div>
-                                <p className="font-medium text-muted-foreground">System Fee (50%)</p>
-                                <p className="font-semibold">{formatCurrency(feeAmount)}</p>
-                            </div>
-                             <div>
-                                <p className="font-medium text-muted-foreground">Total Stake</p>
-                                <p className="font-semibold">{formatCurrency(totalAmount)}</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                    <CardFooter className="flex-col gap-4">
-                       <PaymentForm
-                         challengeAmount={challengeAmount}
-                         totalAmount={totalAmount}
-                       />
-                    </CardFooter>
-                </Card>
+                 <Elements stripe={stripePromise}>
+                    <ChallengeSetupForm user={user} />
+                </Elements>
             </main>
         </div>
     );
 }
 
-
-function PaymentForm({ challengeAmount, totalAmount }: { challengeAmount: number; totalAmount: number; }) {
+function ChallengeSetupForm({ user }: { user: User }) {
+    const [challengeAmount, setChallengeAmount] = useState(1000); // Default to $10.00
     const router = useRouter();
-    const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const [isPending, startTransition] = useTransition();
     const stripe = useStripe();
     const elements = useElements();
 
-    const handlePayAndStart = async () => {
-      if (!stripe || !elements) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Stripe is not ready.' });
-        return;
-      }
-      
-      const cardElement = elements.getElement(CardElement);
-      if (!cardElement) {
-         toast({ variant: 'destructive', title: 'Error', description: 'Card details not found.' });
-         return;
-      }
+    const feeAmount = challengeAmount * 0.50;
+    const totalAmount = challengeAmount + feeAmount;
 
-      startTransition(async () => {
-          // Step 1: Create challenge and get client secrets
+    const handleStartChallenge = () => {
+       startTransition(async () => {
           const formData = new FormData();
           formData.append('amount', challengeAmount.toString());
           const result = await createChallenge(formData);
@@ -142,57 +80,66 @@ function PaymentForm({ challengeAmount, totalAmount }: { challengeAmount: number
               toast({ variant: 'destructive', title: 'Error', description: 'Could not create challenge.' });
               return;
           }
-          const { userClientSecret, opponentClientSecret } = result;
-
-        
-        // Step 2: Confirm user's payment
-        const { error: userError } = await stripe.confirmCardPayment(userClientSecret, {
-          payment_method: { card: cardElement },
-        });
-        if (userError) {
-          toast({ variant: 'destructive', title: 'Your Payment Failed', description: userError.message ?? "An unknown error occurred." });
-          return;
-        }
-
-        // Step 3: Confirm opponent's payment (using the same card details for this demo)
-        const { error: opponentError } = await stripe.confirmCardPayment(opponentClientSecret, {
-          payment_method: { card: cardElement },
-        });
-        if (opponentError) {
-          // In a real app, you'd want to refund the user's payment here.
-          toast({ variant: 'destructive', title: 'Opponent Payment Failed', description: opponentError.message ?? "An unknown error occurred." });
-          return;
-        }
-        
-        toast({ title: 'Payments Successful!', description: 'Redirecting to challenge...'});
-        
-        // Step 4: Redirect to challenge page with client secrets
-        router.push(`/challenge?amount=${challengeAmount}&userClientSecret=${userClientSecret}&opponentClientSecret=${opponentClientSecret}`);
+         
+          // This is a placeholder for where payment would be confirmed
+          // For now, we will just redirect to the challenge page
+          toast({ title: 'Match Found!', description: 'Redirecting to challenge...'});
+          router.push(`/challenge?amount=${challengeAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
       });
-    }
-
+    };
+    
     return (
-        <div className="w-full max-w-sm animate-in fade-in-50 duration-500 flex flex-col gap-4">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Enter Payment Details</CardTitle>
-                    <CardDescription>Both players will be charged {formatCurrency(totalAmount)} to start.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <CardElement options={{style: { base: { fontSize: '16px', color: '#424770', '::placeholder': {color: '#aab7c4'} }}}}/>
-                </CardContent>
-            </Card>
-            <Button onClick={handlePayAndStart} disabled={isPending || !stripe || !elements} className="w-full">
-                {isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-                Pay and Begin Challenge
-            </Button>
-            <p className="text-muted-foreground text-xs text-center px-4">
-                You and your opponent will each be charged {formatCurrency(totalAmount)}. The winner receives both rewards plus a bonus from the fees.
-            </p>
-        </div>
-    )
-}
+        <Card className="w-full shadow-2xl">
+            <CardHeader className="text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
+                    <Swords className="h-10 w-10 text-primary" />
+                </div>
+                <CardTitle className="text-3xl font-bold">Set Your Challenge</CardTitle>
+                <CardDescription>
+                    Select the reward amount. You will be matched with another player wagering the same amount.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-6 pt-2">
+                <div className="w-full max-w-sm rounded-lg border p-4">
+                    <div className="text-center">
+                        <p className="text-sm font-medium text-muted-foreground">REWARD</p>
+                        <p className="text-4xl font-bold text-primary">{formatCurrency(challengeAmount)}</p>
+                    </div>
+                </div>
 
+                <div className="w-full px-4">
+                    <Slider
+                        defaultValue={[challengeAmount]}
+                        value={[challengeAmount]}
+                        onValueChange={(value) => setChallengeAmount(value[0])}
+                        min={100} // $1.00
+                        max={10000} // $100.00
+                        step={100} // $1.00 increments
+                    />
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-center text-sm w-full">
+                    <div>
+                        <p className="font-medium text-muted-foreground">System Fee (50%)</p>
+                        <p className="font-semibold">{formatCurrency(feeAmount)}</p>
+                    </div>
+                     <div>
+                        <p className="font-medium text-muted-foreground">Total Stake</p>
+                        <p className="font-semibold">{formatCurrency(totalAmount)}</p>
+                    </div>
+                </div>
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+               <Button onClick={handleStartChallenge} disabled={isPending} className="w-full max-w-sm">
+                 {isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Swords className="mr-2 h-5 w-5" />}
+                 Find Match
+               </Button>
+               <p className="text-muted-foreground text-xs text-center px-4">
+                 Your wallet must have sufficient funds ({formatCurrency(totalAmount)}) to find a match.
+               </p>
+            </CardFooter>
+        </Card>
+    );
+}
 
 function Header({ user }: { user: User }) {
   return (
@@ -200,6 +147,18 @@ function Header({ user }: { user: User }) {
       <div className="flex items-center gap-3">
         <Logo className="h-7 w-7 text-primary" />
         <h1 className="text-xl font-bold tracking-tight text-primary">Payout Pilot</h1>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-full ml-2">
+                    <Wallet className="h-5 w-5" />
+                    <span className="sr-only">Open Wallet</span>
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+                <DropdownMenuItem>Deposit</DropdownMenuItem>
+                <DropdownMenuItem>Payout</DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div className="flex items-center gap-4">
         <form action={resetDemo}>
