@@ -83,7 +83,7 @@ export async function requestPayout(formData: FormData) {
 
     // If payouts are not yet enabled, the user needs to complete onboarding.
     if (!account.payouts_enabled) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
+      const appUrl = 'https://cc5c95c50ed5.ngrok-free.app';
       const accountLink = await stripe.accountLinks.create({
         account: account.id,
         refresh_url: `${appUrl}/refresh`,
@@ -153,3 +153,4 @@ function formatCurrency(amount: number) {
         currency: 'USD',
     }).format(amount / 100);
 }
+
