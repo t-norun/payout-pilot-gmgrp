@@ -57,9 +57,9 @@ export function ChallengeClient({ user, opponent, isStripeConfigured, resetActio
           <StripeWarning />
         ) : (
           <div className="w-full">
+            <TypingChallenge user={user} opponent={opponent} gameState={gameState} setGameState={setGameState} />
             {stripePromise && (
               <Elements stripe={stripePromise}>
-                <TypingChallenge user={user} opponent={opponent} gameState={gameState} setGameState={setGameState} />
                 <GameControls gameState={gameState} setGameState={setGameState} user={user} opponent={opponent} />
               </Elements>
             )}
@@ -181,7 +181,7 @@ function TypingChallenge({ user, opponent, gameState, setGameState }: TypingGame
       }, 300 + Math.random() * 200); // Simulate typing speed
       return () => clearInterval(opponentInterval);
     }
-  }, [gameState, challengeNumber, winner, opponent]);
+  }, [gameState, challengeNumber, winner, opponent, setGameState]);
   
   // Handle user typing and check for winner
   const handleUserInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
