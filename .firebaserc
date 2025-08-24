@@ -1,1 +1,7 @@
-{}
+{
+  "projects": {
+    "staging": "skillsprint-b1l3d"
+  },
+  "targets": {},
+  "etags": {}
+}
