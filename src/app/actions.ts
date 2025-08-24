@@ -1,14 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { stripe } from '@/lib/stripe';
-import { getUser, updateUser, getOpponent, resetUsers, type User } from '@/lib/user';
+import { getUser, updateUser } from '@/lib/user';
+import type { User } from '@/lib/user';
 
-const FEE_PERCENTAGE = 0.50; // 50%
-const PLATFORM_FEE_PERCENTAGE = 0.10; // 10% of total fees
-
-async function createStripeAccount(user: User, appUrl: string) {
+async function createStripeAccount(user: User) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  
   const account = await stripe.accounts.create({
     type: 'express',
     country: 'US',
@@ -17,131 +16,135 @@ async function createStripeAccount(user: User, appUrl: string) {
       card_payments: { requested: true },
       transfers: { requested: true },
     },
+    business_profile: {
+      url: appUrl,
+      // This is a placeholder, in a real app you might have different product categories
+      mcc: '5734', 
+      product_description: 'Receiving payouts from challenges on Payout Pilot',
+    },
   });
   await updateUser({ id: user.id, stripeAccountId: account.id });
-  
-  const accountLink = await stripe.accountLinks.create({
-    account: account.id,
-    refresh_url: `${appUrl}/`,
-    return_url: `${appUrl}/`,
-    type: 'account_onboarding',
-  });
-  
-  return accountLink.url;
+  return account;
 }
 
-export async function createChallenge(formData: FormData) {
+export async function addFundsToWallet(formData: FormData) {
   const user = await getUser();
-  const opponent = await getOpponent();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-  const rewardAmount = parseInt(formData.get('amount') as string, 10);
+  const amount = parseInt(formData.get('amount') as string, 10);
 
-  if (isNaN(rewardAmount) || rewardAmount <= 0) {
-    return { error: 'Invalid challenge amount.' };
+  if (isNaN(amount) || amount <= 0) {
+    return { error: 'Invalid amount.' };
   }
-
-  // 1. Ensure both users have Stripe accounts for payouts
-  let userAccountLinkUrl, opponentAccountLinkUrl;
-
-  if (!user.stripeAccountId) {
-    userAccountLinkUrl = await createStripeAccount(user, appUrl);
-  }
-  if (!opponent.stripeAccountId) {
-    opponentAccountLinkUrl = await createStripeAccount(opponent, appUrl);
-  }
-
-  if (userAccountLinkUrl) {
-    return { accountLinkUrl: userAccountLinkUrl };
-  }
-  if (opponentAccountLinkUrl) {
-    return { accountLinkUrl: opponentAccountLinkUrl };
-  }
-  
-  // Both users have Stripe accounts, proceed to create payment intents
-  const feeAmount = rewardAmount * FEE_PERCENTAGE;
-  const totalAmount = rewardAmount + feeAmount;
 
   try {
-    const userPaymentIntent = await stripe.paymentIntents.create({
-      amount: totalAmount,
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: amount,
       currency: 'usd',
       metadata: { userId: user.id },
     });
-    
-    const opponentPaymentIntent = await stripe.paymentIntents.create({
-      amount: totalAmount,
-      currency: 'usd',
-      metadata: { userId: opponent.id },
-    });
-    
-    return { 
-      userClientSecret: userPaymentIntent.client_secret,
-      opponentClientSecret: opponentPaymentIntent.client_secret
-    };
-
+    return { clientSecret: paymentIntent.client_secret };
   } catch (error) {
-    console.error('Stripe error:', error);
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-    return { error: `Challenge creation failed: ${errorMessage}` };
+    return { error: `Failed to create payment intent: ${errorMessage}` };
   }
 }
 
-export async function completeChallenge(formData: FormData) {
-    const winnerId = formData.get('winnerId') as string;
-    const rewardAmountParam = formData.get('rewardAmount') as string;
-
-
-    if (!winnerId) {
-        return { error: 'Winner ID is missing.' };
+export async function confirmDeposit(paymentIntentId: string) {
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    if (paymentIntent.status === 'succeeded') {
+        const user = await getUser();
+        await updateUser({ id: user.id, balance: user.balance + paymentIntent.amount });
+        revalidatePath('/');
+        return { success: true, newBalance: user.balance + paymentIntent.amount };
     }
-     const rewardAmount = parseInt(rewardAmountParam, 10);
-    if (isNaN(rewardAmount) || rewardAmount <= 0) {
-        return { error: 'Invalid reward amount.'};
-    }
-
-    const user = await getUser();
-    const opponent = await getOpponent();
-    const winner = winnerId === user.id ? user : opponent;
-    const loser = winnerId === user.id ? opponent : user;
-
-    const feeAmount = rewardAmount * FEE_PERCENTAGE;
-    const totalFees = feeAmount * 2;
-    const winnerBonus = totalFees * (1 - PLATFORM_FEE_PERCENTAGE);
-
-    try {
-        await stripe.transfers.create({
-            amount: rewardAmount,
-            currency: 'usd',
-            destination: loser.stripeAccountId!,
-        });
-
-        await stripe.transfers.create({
-            amount: rewardAmount + winnerBonus,
-            currency: 'usd',
-            destination: winner.stripeAccountId!,
-        });
-        
-        await updateUser({ id: winner.id, balance: winner.balance + rewardAmount + winnerBonus });
-        await updateUser({ id: loser.id, balance: loser.balance + rewardAmount });
-
-    } catch (error) {
-        console.error('Payout error:', error);
-        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-        return { error: `Payout failed: ${errorMessage}` };
-    }
-    
-    revalidatePath('/');
-    revalidatePath('/challenge');
-    return { success: `${winner.name} won and was paid out ${formatCurrency(rewardAmount + winnerBonus)}!` };
+    return { error: 'Payment not successful.' };
 }
 
 
+export async function requestPayout(formData: FormData) {
+  const user = await getUser();
+  const amount = parseInt(formData.get('amount') as string, 10);
+
+  if (isNaN(amount) || amount <= 0) {
+    return { error: 'Invalid payout amount.' };
+  }
+
+  if (user.balance < amount) {
+    return { error: 'Insufficient funds.' };
+  }
+
+  try {
+    let accountId = user.stripeAccountId;
+    if (!accountId) {
+      const newAccount = await createStripeAccount(user);
+      accountId = newAccount.id;
+    }
+
+    const account = await stripe.accounts.retrieve(accountId);
+
+    // If payouts are not yet enabled, the user needs to complete onboarding.
+    if (!account.payouts_enabled) {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const accountLink = await stripe.accountLinks.create({
+        account: account.id,
+        refresh_url: `${appUrl}/refresh`,
+        return_url: `${appUrl}/return`,
+        type: 'account_onboarding',
+      });
+      return { accountLinkUrl: accountLink.url };
+    }
+
+    // Payouts are enabled, so create the transfer.
+    await stripe.transfers.create({
+      amount: amount,
+      currency: 'usd',
+      destination: accountId,
+    });
+
+    await updateUser({ id: user.id, balance: user.balance - amount });
+    revalidatePath('/');
+    return { success: true };
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+    return { error: `Payout Failed: ${errorMessage}` };
+  }
+}
+
+export async function createChallenge(formData: FormData) {
+  // This function is kept for potential future use but is not currently active.
+  return { error: "This feature is not currently enabled." };
+}
+
+export async function completeChallenge(formData: FormData) {
+    // This function is kept for potential future use but is not currently active.
+    return { error: "This feature is not currently enabled." };
+}
+
 export async function resetDemo() {
-  await resetUsers();
+  const user = await getUser();
+  // We need to fetch the original user template to reset correctly
+   const originalUsers: User[] = [
+    {
+      id: 'user_1',
+      name: 'Satoshi Nakamoto',
+      email: 'satoshi@payout.pilot',
+      avatarUrl: 'https://placehold.co/100x100.png',
+      balance: 50000,
+      stripeAccountId: null,
+    },
+    {
+      id: 'user_2',
+      name: 'Vitalik Buterin',
+      email: 'vitalik@payout.pilot',
+      avatarUrl: 'https://placehold.co/100x100.png',
+      balance: 50000,
+      stripeAccountId: null,
+    }
+  ];
+  await updateUser({ ...originalUsers[0] });
   revalidatePath('/');
   revalidatePath('/challenge');
 }
-
 
 function formatCurrency(amount: number) {
     return new Intl.NumberFormat('en-US', {

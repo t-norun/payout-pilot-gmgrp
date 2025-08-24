@@ -48,11 +48,17 @@ export async function updateUser(updates: Partial<User> & { id: string }): Promi
   const userIndex = mockUsers.findIndex(u => u.id === updates.id);
   if (userIndex !== -1) {
     mockUsers[userIndex] = { ...mockUsers[userIndex], ...updates };
+  } else {
+    // This case shouldn't happen in the demo, but it's good practice
+    throw new Error(`User with id ${updates.id} not found.`);
   }
   // Simulate async database call
   return Promise.resolve(mockUsers[userIndex]);
 }
 
+// NOTE: This function in `user.ts` is being deprecated in favor of the one in `actions.ts`
+// to ensure all state mutations are handled via server actions.
+// It is left here to avoid breaking any other potential dependencies but should not be used.
 export async function resetUsers(): Promise<void> {
     mockUsers = [
       {

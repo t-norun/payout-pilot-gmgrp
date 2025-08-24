@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useTransition, useEffect } from 'react';
+import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
@@ -9,13 +9,15 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, Swords, ShieldX, Loader2 } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, Swords, ShieldX, Loader2, Landmark, ArrowLeftRight } from "lucide-react";
 import { Logo } from "@/components/icons";
-import { resetDemo, createChallenge } from '@/app/actions';
+import { resetDemo, createChallenge, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { User } from '@/lib/user';
-import Link from 'next/link';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -37,15 +39,11 @@ export function HomePageClient({ user, isStripeConfigured }: HomePageClientProps
         return <StripeWarning/>
     }
 
-    // This component now only handles the main page layout and challenge creation form.
-    // The payment form logic will be triggered differently, likely via the wallet.
     return (
         <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
             <Header user={user} />
             <main className="flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 p-4">
-                 <Elements stripe={stripePromise}>
-                    <ChallengeSetupForm user={user} />
-                </Elements>
+                <ChallengeSetupForm user={user} />
             </main>
         </div>
     );
@@ -56,33 +54,33 @@ function ChallengeSetupForm({ user }: { user: User }) {
     const router = useRouter();
     const { toast } = useToast();
     const [isPending, startTransition] = useTransition();
-    const stripe = useStripe();
-    const elements = useElements();
 
     const feeAmount = challengeAmount * 0.50;
     const totalAmount = challengeAmount + feeAmount;
 
     const handleStartChallenge = () => {
        startTransition(async () => {
+          if(user.balance < totalAmount) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in wallet to start challenge.' });
+            return;
+          }
           const formData = new FormData();
           formData.append('amount', challengeAmount.toString());
           const result = await createChallenge(formData);
           
-          if (result.accountLinkUrl) {
+          if (result && result.accountLinkUrl) {
               window.open(result.accountLinkUrl, '_blank');
               return;
           }
-          if (result.error) {
+          if (result && result.error) {
               toast({ variant: 'destructive', title: 'Error', description: result.error });
               return;
           }
-          if (!result.userClientSecret || !result.opponentClientSecret) {
+          if (!result || !result.userClientSecret || !result.opponentClientSecret) {
               toast({ variant: 'destructive', title: 'Error', description: 'Could not create challenge.' });
               return;
           }
          
-          // This is a placeholder for where payment would be confirmed
-          // For now, we will just redirect to the challenge page
           toast({ title: 'Match Found!', description: 'Redirecting to challenge...'});
           router.push(`/challenge?amount=${challengeAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
       });
@@ -142,6 +140,9 @@ function ChallengeSetupForm({ user }: { user: User }) {
 }
 
 function Header({ user }: { user: User }) {
+  const [isDepositOpen, setDepositOpen] = useState(false);
+  const [isPayoutOpen, setPayoutOpen] = useState(false);
+
   return (
     <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
       <div className="flex items-center gap-3">
@@ -155,8 +156,12 @@ function Header({ user }: { user: User }) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-                <DropdownMenuItem>Deposit</DropdownMenuItem>
-                <DropdownMenuItem>Payout</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDepositOpen(true)}>
+                  <ArrowLeftRight className="mr-2" /> Deposit
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setPayoutOpen(true)}>
+                  <Landmark className="mr-2" /> Payout
+                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -185,9 +190,164 @@ function Header({ user }: { user: User }) {
             </Avatar>
         </div>
       </div>
+      <Elements stripe={stripePromise}>
+        <DepositDialog isOpen={isDepositOpen} onOpenChange={setDepositOpen} />
+        <PayoutDialog isOpen={isPayoutOpen} onOpenChange={setPayoutOpen} user={user} />
+      </Elements>
     </header>
   );
 }
+
+function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void }) {
+  const [amount, setAmount] = useState(1000); // $10
+  const [isPending, startTransition] = useTransition();
+  const stripe = useStripe();
+  const elements = useElements();
+  const { toast } = useToast();
+
+  const handleDeposit = async () => {
+    if (!stripe || !elements) return;
+    
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append('amount', amount.toString());
+      const res = await addFundsToWallet(formData);
+
+      if (res.error) {
+        toast({ variant: 'destructive', title: 'Error', description: res.error });
+        return;
+      }
+      if (!res.clientSecret) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not create payment intent.' });
+        return;
+      }
+
+      const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(res.clientSecret, {
+        payment_method: {
+          card: elements.getElement(CardElement)!,
+        },
+      });
+
+      if (stripeError) {
+        toast({ variant: 'destructive', title: 'Payment Error', description: stripeError.message });
+        return;
+      }
+
+      if (paymentIntent && paymentIntent.id) {
+          const confirmationResult = await confirmDeposit(paymentIntent.id);
+          if (confirmationResult.error) {
+              toast({ variant: 'destructive', title: 'Confirmation Error', description: confirmationResult.error });
+          } else {
+              toast({ title: 'Success!', description: `${formatCurrency(amount)} has been added to your wallet.` });
+              onOpenChange(false);
+          }
+      }
+    });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Deposit Funds</DialogTitle>
+          <DialogDescription>Enter an amount and your card details to add funds to your wallet.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="amount" className="text-right">Amount</Label>
+                <Input 
+                    id="amount" 
+                    type="number"
+                    value={amount / 100} 
+                    onChange={(e) => setAmount(Math.round(parseFloat(e.target.value) * 100))}
+                    className="col-span-3"
+                    step="0.01"
+                />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+                 <Label className="text-right col-span-1">Card</Label>
+                 <div className="col-span-3 p-2 border rounded-md">
+                    <CardElement options={{style: { base: { fontSize: '16px' }}}} />
+                 </div>
+            </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={handleDeposit} disabled={isPending}>
+            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Deposit {formatCurrency(amount)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void, user: User }) {
+  const [amount, setAmount] = useState(user.balance);
+  const [isPending, startTransition] = useTransition();
+  const { toast } = useToast();
+
+  const handlePayout = () => {
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append('amount', amount.toString());
+      const result = await requestPayout(formData);
+
+      if (result && result.error) {
+        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        return;
+      }
+      
+      if (result && result.accountLinkUrl) {
+        // Open Stripe onboarding in a new tab
+        window.open(result.accountLinkUrl, '_blank');
+        toast({ title: 'Action Required', description: 'Please complete Stripe onboarding to enable payouts.'});
+        onOpenChange(false);
+        return;
+      }
+
+      if (result && result.success) {
+        toast({ title: 'Success!', description: `${formatCurrency(amount)} is on its way to your bank account.` });
+        onOpenChange(false);
+      }
+    });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Request Payout</DialogTitle>
+          <DialogDescription>
+            Enter the amount you'd like to withdraw. Funds will be sent to your connected bank account.
+            First-time payouts require identity verification.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="payout-amount" className="text-right">Amount</Label>
+                <Input 
+                    id="payout-amount" 
+                    type="number"
+                    value={amount / 100} 
+                    onChange={(e) => setAmount(Math.round(parseFloat(e.target.value) * 100))}
+                    className="col-span-3"
+                    max={user.balance / 100}
+                    step="0.01"
+                />
+            </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={handlePayout} disabled={isPending || amount <= 0}>
+            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Request Payout of {formatCurrency(amount)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function StripeWarning() {
     return (
