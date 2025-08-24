@@ -341,7 +341,9 @@ function GameControls({ gameState, setGameState, user, opponent }: {
         // pretend to charge both users with it.
         
         // Pay for User
-        const { error: userError } = await stripe.confirmCardPayment(clientSecrets.userClientSecret);
+        const { error: userError } = await stripe.confirmCardPayment(clientSecrets.userClientSecret, {
+          payment_method: { card: cardElement },
+        });
         if (userError) {
           toast({ variant: 'destructive', title: 'User Payment Failed', description: userError.message });
           setGameState(GameState.Idle);
@@ -349,7 +351,9 @@ function GameControls({ gameState, setGameState, user, opponent }: {
         }
 
         // Pay for Opponent
-        const { error: opponentError } = await stripe.confirmCardPayment(clientSecrets.opponentClientSecret);
+        const { error: opponentError } = await stripe.confirmCardPayment(clientSecrets.opponentClientSecret, {
+          payment_method: { card: cardElement },
+        });
         if (opponentError) {
           toast({ variant: 'destructive', title: 'Opponent Payment Failed', description: opponentError.message });
           // In a real app, you might need to refund the first user here.
