@@ -57,12 +57,10 @@ export function ChallengeClient({ user, opponent, isStripeConfigured, resetActio
           <StripeWarning />
         ) : (
           <div className="w-full">
-            <TypingChallenge user={user} opponent={opponent} gameState={gameState} setGameState={setGameState} />
-            {stripePromise && (
-              <Elements stripe={stripePromise}>
+            <Elements stripe={stripePromise}>
+                <TypingChallenge user={user} opponent={opponent} gameState={gameState} setGameState={setGameState} />
                 <GameControls gameState={gameState} setGameState={setGameState} user={user} opponent={opponent} />
-              </Elements>
-            )}
+            </Elements>
           </div>
         )}
       </main>
@@ -174,14 +172,13 @@ function TypingChallenge({ user, opponent, gameState, setGameState }: TypingGame
           clearInterval(opponentInterval);
           if (!winner) {
             setWinner(opponent);
-            setGameState(GameState.Finished);
           }
           return prev;
         });
       }, 300 + Math.random() * 200); // Simulate typing speed
       return () => clearInterval(opponentInterval);
     }
-  }, [gameState, challengeNumber, winner, opponent, setGameState]);
+  }, [gameState, challengeNumber, winner, opponent]);
   
   // Handle user typing and check for winner
   const handleUserInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -192,11 +189,17 @@ function TypingChallenge({ user, opponent, gameState, setGameState }: TypingGame
       setUserInput(typedValue);
       if (typedValue.length === challengeNumber.length) {
         setWinner(user);
-        setGameState(GameState.Finished);
       }
     }
   };
   
+  // Set game to finished when there's a winner
+  useEffect(() => {
+    if (winner) {
+      setGameState(GameState.Finished);
+    }
+  }, [winner, setGameState]);
+
   // Handle payout on finish
   useEffect(() => {
     if (gameState === GameState.Finished && winner) {
@@ -345,7 +348,7 @@ function GameControls({ gameState, setGameState, user, opponent }: {
           payment_method: { card: cardElement },
         });
         if (userError) {
-          toast({ variant: 'destructive', title: 'User Payment Failed', description: userError.message });
+          toast({ variant: 'destructive', title: 'User Payment Failed', description: userError.message ?? "An unknown error occurred." });
           setGameState(GameState.Idle);
           return;
         }
@@ -355,7 +358,7 @@ function GameControls({ gameState, setGameState, user, opponent }: {
           payment_method: { card: cardElement },
         });
         if (opponentError) {
-          toast({ variant: 'destructive', title: 'Opponent Payment Failed', description: opponentError.message });
+          toast({ variant: 'destructive', title: 'Opponent Payment Failed', description: opponentError.message ?? "An unknown error occurred." });
           // In a real app, you might need to refund the first user here.
           setGameState(GameState.Idle);
           return;
@@ -387,7 +390,7 @@ function GameControls({ gameState, setGameState, user, opponent }: {
                 <CardDescription>Both players will be charged $15.00 to start.</CardDescription>
             </CardHeader>
             <CardContent>
-              <CardElement options={{style: { base: { fontSize: '16px', color: '#424770' }}}}/>
+              <CardElement options={{style: { base: { fontSize: '16px', color: '#424770', '::placeholder': {color: '#aab7c4'} }}}}/>
             </CardContent>
             <CardFooter>
               <Button onClick={handlePayAndStart} disabled={isPending || !stripe || !elements} className="w-full">
