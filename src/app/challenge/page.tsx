@@ -9,11 +9,12 @@ export default async function ChallengePage({
 }) {
   const user = await getUser();
   const opponent = await getOpponent();
-  const isStripeConfigured = !!process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.startsWith('sk_test_');
 
   const amount = typeof searchParams.amount === 'string' ? parseInt(searchParams.amount, 10) : 0;
+  const userClientSecret = typeof searchParams.userClientSecret === 'string' ? searchParams.userClientSecret : null;
+  const opponentClientSecret = typeof searchParams.opponentClientSecret === 'string' ? searchParams.opponentClientSecret : null;
 
-  if (amount <= 0) {
+  if (amount <= 0 || !userClientSecret || !opponentClientSecret) {
     redirect('/');
   }
 
@@ -21,8 +22,9 @@ export default async function ChallengePage({
     <ChallengeClient
       user={user}
       opponent={opponent}
-      isStripeConfigured={isStripeConfigured}
       challengeAmount={amount}
+      userClientSecret={userClientSecret}
+      opponentClientSecret={opponentClientSecret}
     />
   );
 }
