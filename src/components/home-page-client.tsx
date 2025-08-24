@@ -45,7 +45,6 @@ export function HomePageClient({ user, isStripeConfigured }: HomePageClientProps
 
 function HomePageContent({ user }: { user: User }) {
     const [challengeAmount, setChallengeAmount] = useState(1000); // Default to $10.00
-    const [isMatching, setIsMatching] = useState(false);
     
     const feeAmount = challengeAmount * 0.50;
     const totalAmount = challengeAmount + feeAmount;
@@ -80,7 +79,6 @@ function HomePageContent({ user }: { user: User }) {
                                 min={100} // $1.00
                                 max={10000} // $100.00
                                 step={100} // $1.00 increments
-                                disabled={isMatching}
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-4 text-center text-sm w-full">
@@ -95,23 +93,10 @@ function HomePageContent({ user }: { user: User }) {
                         </div>
                     </CardContent>
                     <CardFooter className="flex-col gap-4">
-                        {!isMatching ? (
-                             <>
-                                <Button onClick={() => setIsMatching(true)} size="lg" className="w-full max-w-xs shadow-lg">
-                                    <Swords className="mr-2 h-5 w-5" />
-                                    Find Match
-                                </Button>
-                                <p className="text-muted-foreground text-xs text-center px-4">
-                                    You and your opponent will each be charged {formatCurrency(totalAmount)}. The winner receives both rewards plus a bonus from the fees.
-                                </p>
-                             </>
-                        ) : (
-                           <PaymentForm
-                             challengeAmount={challengeAmount}
-                             totalAmount={totalAmount}
-                             onCancel={() => setIsMatching(false)}
-                           />
-                        )}
+                       <PaymentForm
+                         challengeAmount={challengeAmount}
+                         totalAmount={totalAmount}
+                       />
                     </CardFooter>
                 </Card>
             </main>
@@ -120,76 +105,69 @@ function HomePageContent({ user }: { user: User }) {
 }
 
 
-function PaymentForm({ challengeAmount, totalAmount, onCancel }: { challengeAmount: number; totalAmount: number; onCancel: () => void; }) {
+function PaymentForm({ challengeAmount, totalAmount }: { challengeAmount: number; totalAmount: number; }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const stripe = useStripe();
     const elements = useElements();
-    const [clientSecrets, setClientSecrets] = useState<{userClientSecret: string | null, opponentClientSecret: string | null}>({userClientSecret: null, opponentClientSecret: null});
 
-    // Step 1: Create Payment Intents on component mount
-    useEffect(() => {
-        startTransition(async () => {
-            const formData = new FormData();
-            formData.append('amount', challengeAmount.toString());
-            const result = await createChallenge(formData);
-            
-            if (result.accountLinkUrl) {
-                window.open(result.accountLinkUrl, '_blank');
-                onCancel();
-                return;
-            }
-            if (result.error) {
-                toast({ variant: 'destructive', title: 'Error', description: result.error });
-                onCancel();
-            }
-            if (result.userClientSecret && result.opponentClientSecret) {
-                setClientSecrets({userClientSecret: result.userClientSecret, opponentClientSecret: result.opponentClientSecret});
-            }
-        });
-    }, [challengeAmount, onCancel, toast]);
-
-
-    // Step 2: Handle payment submission
     const handlePayAndStart = async () => {
-      if (!stripe || !elements || !clientSecrets.userClientSecret || !clientSecrets.opponentClientSecret) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Stripe is not ready or client secrets are missing.' });
+      if (!stripe || !elements) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Stripe is not ready.' });
         return;
+      }
+      
+      const cardElement = elements.getElement(CardElement);
+      if (!cardElement) {
+         toast({ variant: 'destructive', title: 'Error', description: 'Card details not found.' });
+         return;
       }
 
       startTransition(async () => {
-        const cardElement = elements.getElement(CardElement);
-        if (!cardElement) {
-           toast({ variant: 'destructive', title: 'Error', description: 'Card details not found.' });
-           return;
-        }
+          // Step 1: Create challenge and get client secrets
+          const formData = new FormData();
+          formData.append('amount', challengeAmount.toString());
+          const result = await createChallenge(formData);
+          
+          if (result.accountLinkUrl) {
+              window.open(result.accountLinkUrl, '_blank');
+              return;
+          }
+          if (result.error) {
+              toast({ variant: 'destructive', title: 'Error', description: result.error });
+              return;
+          }
+          if (!result.userClientSecret || !result.opponentClientSecret) {
+              toast({ variant: 'destructive', title: 'Error', description: 'Could not create challenge.' });
+              return;
+          }
+          const { userClientSecret, opponentClientSecret } = result;
+
         
-        // Confirm user's payment
-        const { error: userError } = await stripe.confirmCardPayment(clientSecrets.userClientSecret!, {
+        // Step 2: Confirm user's payment
+        const { error: userError } = await stripe.confirmCardPayment(userClientSecret, {
           payment_method: { card: cardElement },
         });
         if (userError) {
           toast({ variant: 'destructive', title: 'Your Payment Failed', description: userError.message ?? "An unknown error occurred." });
-          onCancel();
           return;
         }
 
-        // Confirm opponent's payment
-        const { error: opponentError } = await stripe.confirmCardPayment(clientSecrets.opponentClientSecret!, {
+        // Step 3: Confirm opponent's payment (using the same card details for this demo)
+        const { error: opponentError } = await stripe.confirmCardPayment(opponentClientSecret, {
           payment_method: { card: cardElement },
         });
         if (opponentError) {
           // In a real app, you'd want to refund the user's payment here.
           toast({ variant: 'destructive', title: 'Opponent Payment Failed', description: opponentError.message ?? "An unknown error occurred." });
-          onCancel();
           return;
         }
         
         toast({ title: 'Payments Successful!', description: 'Redirecting to challenge...'});
         
-        // Step 3: Redirect to challenge page with client secrets
-        router.push(`/challenge?amount=${challengeAmount}&userClientSecret=${clientSecrets.userClientSecret}&opponentClientSecret=${clientSecrets.opponentClientSecret}`);
+        // Step 4: Redirect to challenge page with client secrets
+        router.push(`/challenge?amount=${challengeAmount}&userClientSecret=${userClientSecret}&opponentClientSecret=${opponentClientSecret}`);
       });
     }
 
@@ -204,13 +182,13 @@ function PaymentForm({ challengeAmount, totalAmount, onCancel }: { challengeAmou
                   <CardElement options={{style: { base: { fontSize: '16px', color: '#424770', '::placeholder': {color: '#aab7c4'} }}}}/>
                 </CardContent>
             </Card>
-            <Button onClick={handlePayAndStart} disabled={isPending || !stripe || !elements || !clientSecrets.userClientSecret} className="w-full">
-                {(isPending || !clientSecrets.userClientSecret) && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
+            <Button onClick={handlePayAndStart} disabled={isPending || !stripe || !elements} className="w-full">
+                {isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
                 Pay and Begin Challenge
             </Button>
-            <Button variant="ghost" onClick={onCancel} disabled={isPending}>
-                Cancel
-            </Button>
+            <p className="text-muted-foreground text-xs text-center px-4">
+                You and your opponent will each be charged {formatCurrency(totalAmount)}. The winner receives both rewards plus a bonus from the fees.
+            </p>
         </div>
     )
 }
