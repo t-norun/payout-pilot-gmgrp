@@ -1,3 +1,4 @@
+
 'use client';
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -222,9 +223,15 @@ function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange
         return;
       }
 
+      const cardElement = elements.getElement(CardElement);
+      if (!cardElement) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Card details not found.' });
+        return;
+      }
+
       const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(res.clientSecret, {
         payment_method: {
-          card: elements.getElement(CardElement)!,
+          card: cardElement,
         },
       });
 
@@ -319,6 +326,12 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
     const newAmount = value === '' ? 0 : Math.round(parseFloat(value) * 100);
     setAmount(newAmount);
   };
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setAmount(user.balance);
+    }
+  }, [isOpen, user.balance]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
