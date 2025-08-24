@@ -55,28 +55,3 @@ export async function updateUser(updates: Partial<User> & { id: string }): Promi
   // Simulate async database call
   return Promise.resolve(mockUsers[userIndex]);
 }
-
-// NOTE: This function in `user.ts` is being deprecated in favor of the one in `actions.ts`
-// to ensure all state mutations are handled via server actions.
-// It is left here to avoid breaking any other potential dependencies but should not be used.
-export async function resetUsers(): Promise<void> {
-    mockUsers = [
-      {
-        id: 'user_1',
-        name: 'Satoshi Nakamoto',
-        email: 'satoshi@payout.pilot',
-        avatarUrl: 'https://placehold.co/100x100.png',
-        balance: 50000,
-        stripeAccountId: null,
-      },
-      {
-        id: 'user_2',
-        name: 'Vitalik Buterin',
-        email: 'vitalik@payout.pilot',
-        avatarUrl: 'https://placehold.co/100x100.png',
-        balance: 50000,
-        stripeAccountId: null,
-      }
-    ];
-    return Promise.resolve();
-}

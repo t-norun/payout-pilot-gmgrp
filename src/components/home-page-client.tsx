@@ -272,7 +272,7 @@ function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange
             </div>
         </div>
         <DialogFooter>
-          <Button onClick={handleDeposit} disabled={isPending}>
+          <Button onClick={handleDeposit} disabled={isPending || !stripe}>
             {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Deposit {formatCurrency(amount)}
           </Button>
@@ -327,7 +327,7 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
           <DialogTitle>Request Payout</DialogTitle>
           <DialogDescription>
             Enter the amount you'd like to withdraw. Funds will be sent to your connected bank account.
-            First-time payouts require identity verification.
+            First-time payouts require identity verification via Stripe.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
@@ -345,7 +345,7 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
             </div>
         </div>
         <DialogFooter>
-          <Button onClick={handlePayout} disabled={isPending || amount <= 0}>
+          <Button onClick={handlePayout} disabled={isPending || amount <= 0 || amount > user.balance}>
             {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Request Payout of {formatCurrency(amount)}
           </Button>

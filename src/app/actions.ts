@@ -18,7 +18,6 @@ async function createStripeAccount(user: User) {
     },
     business_profile: {
       url: appUrl,
-      // This is a placeholder, in a real app you might have different product categories
       mcc: '5734', 
       product_description: 'Receiving payouts from challenges on Payout Pilot',
     },
@@ -141,7 +140,8 @@ export async function resetDemo() {
       stripeAccountId: null,
     }
   ];
-  await updateUser({ ...originalUsers[0] });
+  const userToReset = originalUsers.find(u => u.id === user.id) || originalUsers[0];
+  await updateUser({ ...userToReset });
   revalidatePath('/');
   revalidatePath('/challenge');
 }
