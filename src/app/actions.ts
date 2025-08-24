@@ -33,10 +33,11 @@ async function createStripeAccount(user: User, appUrl: string) {
 export async function createChallenge(formData: FormData) {
   const user = await getUser();
   const opponent = await getOpponent();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const rewardAmount = parseInt(formData.get('amount') as string, 10);
 
-  if (!appUrl) {
-    throw new Error('NEXT_PUBLIC_APP_URL is not set in environment variables.');
+  if (isNaN(rewardAmount) || rewardAmount <= 0) {
+    return { error: 'Invalid challenge amount.' };
   }
 
   // 1. Ensure both users have Stripe accounts for payouts
@@ -57,12 +58,10 @@ export async function createChallenge(formData: FormData) {
   }
   
   // Both users have Stripe accounts, proceed to create payment intents
-  const rewardAmount = 1000; // $10.00
   const feeAmount = rewardAmount * FEE_PERCENTAGE;
   const totalAmount = rewardAmount + feeAmount;
 
   try {
-    // Create PaymentIntents for both users to charge them
     const userPaymentIntent = await stripe.paymentIntents.create({
       amount: totalAmount,
       currency: 'usd',
@@ -75,8 +74,6 @@ export async function createChallenge(formData: FormData) {
       metadata: { userId: opponent.id },
     });
     
-    // In a real app, you'd save these paymentIntent IDs and use them on the client
-    // For this demo, we'll return the client secrets directly
     return { 
       userClientSecret: userPaymentIntent.client_secret,
       opponentClientSecret: opponentPaymentIntent.client_secret
@@ -91,9 +88,15 @@ export async function createChallenge(formData: FormData) {
 
 export async function completeChallenge(formData: FormData) {
     const winnerId = formData.get('winnerId') as string;
+    const rewardAmountParam = formData.get('rewardAmount') as string;
+
 
     if (!winnerId) {
         return { error: 'Winner ID is missing.' };
+    }
+     const rewardAmount = parseInt(rewardAmountParam, 10);
+    if (isNaN(rewardAmount) || rewardAmount <= 0) {
+        return { error: 'Invalid reward amount.'};
     }
 
     const user = await getUser();
@@ -101,24 +104,17 @@ export async function completeChallenge(formData: FormData) {
     const winner = winnerId === user.id ? user : opponent;
     const loser = winnerId === user.id ? opponent : user;
 
-    const rewardAmount = 1000; // $10.00
     const feeAmount = rewardAmount * FEE_PERCENTAGE;
     const totalFees = feeAmount * 2;
     const winnerBonus = totalFees * (1 - PLATFORM_FEE_PERCENTAGE);
-    const platformRevenue = totalFees * PLATFORM_FEE_PERCENTAGE;
-
-    // This is where you would confirm the PaymentIntents were successful.
-    // For this demo, we'll assume they were paid and proceed with transfers.
 
     try {
-        // Transfer reward to loser
         await stripe.transfers.create({
             amount: rewardAmount,
             currency: 'usd',
             destination: loser.stripeAccountId!,
         });
 
-        // Transfer reward + bonus to winner
         await stripe.transfers.create({
             amount: rewardAmount + winnerBonus,
             currency: 'usd',
@@ -135,11 +131,21 @@ export async function completeChallenge(formData: FormData) {
     }
     
     revalidatePath('/');
-    return { success: `Winner ${winner.name} paid out!` };
+    revalidatePath('/challenge');
+    return { success: `${winner.name} won and was paid out ${formatCurrency(rewardAmount + winnerBonus)}!` };
 }
 
 
 export async function resetDemo() {
   await resetUsers();
   revalidatePath('/');
+  revalidatePath('/challenge');
+}
+
+
+function formatCurrency(amount: number) {
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+    }).format(amount / 100);
 }

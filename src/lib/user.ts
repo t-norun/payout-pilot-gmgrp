@@ -25,7 +25,7 @@ let mockUsers: User[] = [
     name: 'Vitalik Buterin',
     email: 'vitalik@payout.pilot',
     avatarUrl: 'https://placehold.co/100x100.png',
-    balance: 75000,
+    balance: 50000,
     stripeAccountId: null,
   }
 ];
@@ -68,7 +68,7 @@ export async function resetUsers(): Promise<void> {
         name: 'Vitalik Buterin',
         email: 'vitalik@payout.pilot',
         avatarUrl: 'https://placehold.co/100x100.png',
-        balance: 75000,
+        balance: 50000,
         stripeAccountId: null,
       }
     ];

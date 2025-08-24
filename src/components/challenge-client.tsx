@@ -1,10 +1,7 @@
-// This component will contain all client-side logic for the challenge,
-// including state management for the typing game, handling Stripe payments,
-// and interactions with server actions.
 'use client';
 
 import React, { useState, useEffect, useTransition } from 'react';
-import { loadStripe, Stripe, StripeElements } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -12,15 +9,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Loader2, Trophy, Swords } from "lucide-react";
+import { RefreshCw, AlertTriangle, Loader2, Trophy, Swords, ShieldX, Home } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { useToast } from '@/hooks/use-toast';
-import { createChallenge, completeChallenge } from '@/app/actions';
+import { createChallenge, completeChallenge, resetDemo } from '@/app/actions';
 import type { User } from '@/lib/user';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
-// Make sure to call `loadStripe` outside of a component’s render to avoid
-// recreating the `Stripe` object on every render.
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
   : Promise.resolve(null);
@@ -29,12 +25,11 @@ interface ChallengeClientProps {
   user: User;
   opponent: User;
   isStripeConfigured: boolean;
-  resetAction: () => Promise<void>;
+  challengeAmount: number;
 }
 
 enum GameState {
   Idle,
-  Ready,
   Paying,
   Countdown,
   InProgress,
@@ -46,23 +41,31 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
   currency: 'USD',
 }).format(amount / 100);
 
-export function ChallengeClient({ user, opponent, isStripeConfigured, resetAction }: ChallengeClientProps) {
-  const [gameState, setGameState] = useState<GameState>(GameState.Idle);
+export function ChallengeClient({ user, opponent, isStripeConfigured, challengeAmount }: ChallengeClientProps) {
+  const [gameState, setGameState] = useState<GameState>(GameState.Paying);
   
+  if (!isStripeConfigured) {
+    return <StripeWarning />;
+  }
+
+  const feeAmount = challengeAmount * 0.5;
+  const totalAmount = challengeAmount + feeAmount;
+
   return (
     <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
-      <Header user={user} resetAction={resetAction} />
+      <Header />
       <main className="flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 p-4">
-        {!isStripeConfigured ? (
-          <StripeWarning />
-        ) : (
-          <div className="w-full">
-            <Elements stripe={stripePromise}>
+        <Elements stripe={stripePromise}>
+            <div className="w-full">
                 <TypingChallenge user={user} opponent={opponent} gameState={gameState} setGameState={setGameState} />
-                <GameControls gameState={gameState} setGameState={setGameState} user={user} opponent={opponent} />
-            </Elements>
-          </div>
-        )}
+                <GameControls 
+                    gameState={gameState} 
+                    setGameState={setGameState} 
+                    challengeAmount={challengeAmount}
+                    totalAmount={totalAmount}
+                 />
+            </div>
+        </Elements>
       </main>
     </div>
   );
@@ -70,15 +73,15 @@ export function ChallengeClient({ user, opponent, isStripeConfigured, resetActio
 
 // --- Sub-components ---
 
-function Header({ user, resetAction }: { user: User; resetAction: () => Promise<void> }) {
+function Header() {
   return (
     <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
-      <div className="flex items-center gap-3">
+       <div className="flex items-center gap-3">
         <Logo className="h-7 w-7 text-primary" />
         <h1 className="text-xl font-bold tracking-tight text-primary">Payout Pilot</h1>
       </div>
       <div className="flex items-center gap-4">
-        <form action={resetAction}>
+        <form action={resetDemo}>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -91,38 +94,58 @@ function Header({ user, resetAction }: { user: User; resetAction: () => Promise<
             </Tooltip>
           </TooltipProvider>
         </form>
-        <Avatar>
-          <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
-          <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
-        </Avatar>
+         <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button asChild variant="ghost" size="icon" className="rounded-full">
+                    <Link href="/">
+                        <Home className="h-4 w-4" />
+                        <span className="sr-only">Home</span>
+                    </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Return to Home</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
       </div>
     </header>
   );
 }
 
 function StripeWarning() {
-  return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="items-center text-center">
-        <AlertTriangle className="h-12 w-12 text-destructive" />
-        <CardTitle>Stripe Not Configured</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Action Required</AlertTitle>
-          <AlertDescription>
-            To use this demo, you need to add your Stripe secret and publishable keys to a
-            <code className="relative mx-1 rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold">
-              .env.local
-            </code>
-            file.
-          </AlertDescription>
-        </Alert>
-      </CardContent>
-    </Card>
-  );
+    return (
+        <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
+            <Card className="w-full max-w-md text-center">
+                <CardHeader>
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+                    <ShieldX className="h-10 w-10 text-destructive" />
+                </div>
+                <CardTitle className="mt-4 text-2xl font-bold">Stripe Not Configured</CardTitle>
+                <CardDescription>
+                    This application requires Stripe to function.
+                </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center gap-4">
+                <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Action Required</AlertTitle>
+                    <AlertDescription>
+                        Please add your Stripe secret and publishable keys to a{' '}
+                        <code className="relative mx-1 rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold">
+                        .env.local
+                        </code>{' '}
+                        file in the project root.
+                    </AlertDescription>
+                </Alert>
+                <Button asChild className="w-full max-w-xs">
+                    <Link href="/">Go Back Home</Link>
+                </Button>
+                </CardContent>
+            </Card>
+        </div>
+    );
 }
+
 
 interface TypingGameProps {
   user: User;
@@ -140,14 +163,13 @@ function TypingChallenge({ user, opponent, gameState, setGameState }: TypingGame
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
-  // Generate challenge number on ready
+  // Generate challenge number
   useEffect(() => {
-    if (gameState === GameState.Ready) {
-      const generated = Array.from({ length: 10 }, () => Math.floor(Math.random() * 10)).join('');
-      setChallengeNumber(generated);
-      setGameState(GameState.Paying);
+    if (gameState === GameState.Paying) {
+        setChallengeNumber(Array.from({ length: 10 }, () => Math.floor(Math.random() * 10)).join(''));
     }
-  }, [gameState, setGameState]);
+  }, [gameState]);
+
 
   // Handle Countdown
   useEffect(() => {
@@ -180,7 +202,6 @@ function TypingChallenge({ user, opponent, gameState, setGameState }: TypingGame
     }
   }, [gameState, challengeNumber, winner, opponent]);
   
-  // Handle user typing and check for winner
   const handleUserInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const typedValue = e.target.value;
     if (gameState !== GameState.InProgress || winner) return;
@@ -193,14 +214,12 @@ function TypingChallenge({ user, opponent, gameState, setGameState }: TypingGame
     }
   };
   
-  // Set game to finished when there's a winner
   useEffect(() => {
     if (winner) {
       setGameState(GameState.Finished);
     }
   }, [winner, setGameState]);
 
-  // Handle payout on finish
   useEffect(() => {
     if (gameState === GameState.Finished && winner) {
       startTransition(async () => {
@@ -296,11 +315,11 @@ function PlayerCard({ player, inputValue, challengeNumber, isWinner, isLoser, ga
   )
 }
 
-function GameControls({ gameState, setGameState, user, opponent }: { 
+function GameControls({ gameState, setGameState, challengeAmount, totalAmount }: { 
     gameState: GameState;
     setGameState: React.Dispatch<React.SetStateAction<GameState>>;
-    user: User;
-    opponent: User;
+    challengeAmount: number;
+    totalAmount: number;
   }) {
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
@@ -308,27 +327,32 @@ function GameControls({ gameState, setGameState, user, opponent }: {
     const elements = useElements();
     const [clientSecrets, setClientSecrets] = useState<{userClientSecret: string | null, opponentClientSecret: string | null}>({userClientSecret: null, opponentClientSecret: null});
 
-    const handleStartChallenge = () => {
+    useEffect(() => {
+        if (gameState !== GameState.Paying) return;
+        
         startTransition(async () => {
-            const result = await createChallenge(new FormData());
+            const formData = new FormData();
+            formData.append('amount', challengeAmount.toString());
+            const result = await createChallenge(formData);
             
             if (result.accountLinkUrl) {
                 window.open(result.accountLinkUrl, '_blank');
+                setGameState(GameState.Idle)
                 return;
             }
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
+                setGameState(GameState.Idle)
             }
             if (result.userClientSecret && result.opponentClientSecret) {
                 setClientSecrets({userClientSecret: result.userClientSecret, opponentClientSecret: result.opponentClientSecret});
-                setGameState(GameState.Ready);
             }
         });
-    }
+    }, [gameState, setGameState, challengeAmount, toast])
 
     const handlePayAndStart = async () => {
       if (!stripe || !elements || !clientSecrets.userClientSecret || !clientSecrets.opponentClientSecret) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Stripe is not ready.' });
+        toast({ variant: 'destructive', title: 'Error', description: 'Stripe is not ready. Client secrets are missing.' });
         return;
       }
 
@@ -338,12 +362,7 @@ function GameControls({ gameState, setGameState, user, opponent }: {
            toast({ variant: 'destructive', title: 'Error', description: 'Card details not found.' });
            return;
         }
-
-        // We would need two CardElement components for a real implementation,
-        // one for each user. For this demo, we'll use one CardElement and 
-        // pretend to charge both users with it.
         
-        // Pay for User
         const { error: userError } = await stripe.confirmCardPayment(clientSecrets.userClientSecret, {
           payment_method: { card: cardElement },
         });
@@ -353,13 +372,11 @@ function GameControls({ gameState, setGameState, user, opponent }: {
           return;
         }
 
-        // Pay for Opponent
         const { error: opponentError } = await stripe.confirmCardPayment(clientSecrets.opponentClientSecret, {
           payment_method: { card: cardElement },
         });
         if (opponentError) {
           toast({ variant: 'destructive', title: 'Opponent Payment Failed', description: opponentError.message ?? "An unknown error occurred." });
-          // In a real app, you might need to refund the first user here.
           setGameState(GameState.Idle);
           return;
         }
@@ -369,33 +386,20 @@ function GameControls({ gameState, setGameState, user, opponent }: {
       });
     }
 
-
-    if (gameState === GameState.Idle) {
-      return (
-        <div className="text-center mt-8">
-            <Button onClick={handleStartChallenge} disabled={isPending} size="lg" className="shadow-lg">
-                {isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Swords className="mr-2 h-5 w-5" />}
-                Start Challenge ($15.00 each)
-            </Button>
-            <p className="text-muted-foreground mt-2 text-sm">Reward: $10.00 | Fee: $5.00</p>
-        </div>
-      )
-    }
-
     if (gameState === GameState.Paying) {
         return (
-          <Card className="max-w-md mx-auto mt-8">
+          <Card className="max-w-md mx-auto mt-8 animate-in fade-in-50 duration-500">
             <CardHeader>
                 <CardTitle>Enter Payment Details</CardTitle>
-                <CardDescription>Both players will be charged $15.00 to start.</CardDescription>
+                <CardDescription>Both players will be charged {formatCurrency(totalAmount)} to start.</CardDescription>
             </CardHeader>
             <CardContent>
               <CardElement options={{style: { base: { fontSize: '16px', color: '#424770', '::placeholder': {color: '#aab7c4'} }}}}/>
             </CardContent>
             <CardFooter>
-              <Button onClick={handlePayAndStart} disabled={isPending || !stripe || !elements} className="w-full">
-                  {isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-                  Pay and Begin
+              <Button onClick={handlePayAndStart} disabled={isPending || !stripe || !elements || !clientSecrets.userClientSecret} className="w-full">
+                  {(isPending || !clientSecrets.userClientSecret) && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
+                  Pay and Begin Challenge
               </Button>
             </CardFooter>
           </Card>

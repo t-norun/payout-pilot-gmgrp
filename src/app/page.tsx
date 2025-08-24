@@ -1,18 +1,14 @@
-import { getUser, getOpponent } from "@/lib/user";
-import { resetDemo } from "@/app/actions";
-import { ChallengeClient } from "@/components/challenge-client";
+import { getUser } from "@/lib/user";
+import { HomePageClient } from "@/components/home-page-client";
 
 export default async function Home() {
   const user = await getUser();
-  const opponent = await getOpponent();
   const isStripeConfigured = !!process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.startsWith('sk_test_');
 
   return (
-    <ChallengeClient 
-      user={user} 
-      opponent={opponent} 
+    <HomePageClient
+      user={user}
       isStripeConfigured={isStripeConfigured}
-      resetAction={resetDemo} 
     />
   );
 }
