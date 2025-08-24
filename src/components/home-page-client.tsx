@@ -312,6 +312,13 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
       }
     });
   };
+  
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // If the input is empty, set amount to 0 to avoid NaN
+    const newAmount = value === '' ? 0 : Math.round(parseFloat(value) * 100);
+    setAmount(newAmount);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -330,7 +337,7 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
                     id="payout-amount" 
                     type="number"
                     value={amount / 100} 
-                    onChange={(e) => setAmount(Math.round(parseFloat(e.target.value) * 100))}
+                    onChange={handleAmountChange}
                     className="col-span-3"
                     max={user.balance / 100}
                     step="0.01"
