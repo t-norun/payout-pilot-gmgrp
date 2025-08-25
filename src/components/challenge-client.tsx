@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useEffect, useTransition } from 'react';
+import React, { useState, useEffect, useTransition, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -242,6 +243,15 @@ function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, 
     'shadow-primary/10': !isWinner && !isLoser,
   });
 
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (gameState === GameState.InProgress && handleInputChange) {
+      inputRef.current?.focus();
+    }
+  }, [gameState, handleInputChange]);
+
+
   return (
     <Card className={`relative w-full text-center shadow-2xl transition-all duration-500 ${cardStateClass}`}>
       {isWinner && <Trophy className="absolute -top-5 -right-5 h-12 w-12 text-yellow-400 rotate-12" />}
@@ -262,7 +272,8 @@ function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, 
             {gameState === GameState.Countdown && <div className="flex justify-center items-center h-full">{countdown}</div>}
             {(gameState === GameState.InProgress || isFinished) && taskNumber}
         </div>
-        <Input 
+        <Input
+          ref={inputRef}
           type="text" 
           placeholder="Type the number above" 
           className="font-mono text-3xl tracking-widest h-16 text-center"
