@@ -2,6 +2,7 @@
 'use client';
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Square } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -383,6 +384,19 @@ function Header({ user }: { user: User }) {
         </DropdownMenu>
       </div>
       <div className="flex items-center gap-4">
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button asChild variant="ghost" size="icon" className="rounded-full">
+                        <Link href="/practice">
+                            <Dumbbell className="h-4 w-4" />
+                            <span className="sr-only">Practice</span>
+                        </Link>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>Practice Mode</TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
         <form action={resetDemo}>
           <TooltipProvider>
             <Tooltip>

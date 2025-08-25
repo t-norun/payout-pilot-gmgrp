@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, Loader2, Trophy, Home } from "lucide-react";
+import { RefreshCw, Loader2, Trophy, Home, Dumbbell } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { useToast } from '@/hooks/use-toast';
 import { completeTask, resetDemo } from '@/app/actions';
@@ -20,6 +20,7 @@ interface TaskClientProps {
   taskAmount: number;
   userClientSecret: string;
   opponentClientSecret: string;
+  isPractice?: boolean;
 }
 
 enum GameState {
@@ -33,19 +34,26 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
   currency: 'USD',
 }).format(amount / 100);
 
-export function TaskClient({ user, opponent, taskAmount }: TaskClientProps) {
+export function TaskClient({ user, opponent, taskAmount, isPractice = false }: TaskClientProps) {
   const [gameState, setGameState] = useState<GameState>(GameState.Countdown);
   
   return (
     <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
-      <Header />
+      <Header isPractice={isPractice} />
       <main className="flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 p-4">
+        {isPractice && (
+            <div className="text-center">
+                <h2 className="text-3xl font-bold text-primary">Practice Mode</h2>
+                <p className="text-muted-foreground">Test your typing speed. No funds will be committed.</p>
+            </div>
+        )}
         <TypingTask
           user={user} 
           opponent={opponent} 
           gameState={gameState} 
           setGameState={setGameState} 
           taskAmount={taskAmount}
+          isPractice={isPractice}
         />
       </main>
     </div>
@@ -54,7 +62,7 @@ export function TaskClient({ user, opponent, taskAmount }: TaskClientProps) {
 
 // --- Sub-components ---
 
-function Header() {
+function Header({ isPractice }: { isPractice: boolean }) {
   return (
     <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
        <div className="flex items-center gap-3">
@@ -62,19 +70,21 @@ function Header() {
         <h1 className="text-xl font-bold tracking-tight text-primary">Payout Pilot</h1>
       </div>
       <div className="flex items-center gap-4">
-        <form action={resetDemo}>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
-                  <RefreshCw className="h-4 w-4" />
-                  <span className="sr-only">Reset Demo</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Reset Demo Data</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </form>
+        {!isPractice && (
+            <form action={resetDemo}>
+            <TooltipProvider>
+                <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button variant="ghost" size="icon" className="rounded-full">
+                    <RefreshCw className="h-4 w-4" />
+                    <span className="sr-only">Reset Demo</span>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>Reset Demo Data</TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+            </form>
+        )}
          <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -99,9 +109,10 @@ interface TypingGameProps {
   gameState: GameState;
   setGameState: React.Dispatch<React.SetStateAction<GameState>>;
   taskAmount: number;
+  isPractice: boolean;
 }
 
-function TypingTask({ user, opponent, gameState, setGameState, taskAmount }: TypingGameProps) {
+function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPractice }: TypingGameProps) {
   const [taskNumber, setTaskNumber] = useState('');
   const [userInput, setUserInput] = useState('');
   const [opponentInput, setOpponentInput] = useState('');
@@ -166,7 +177,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount }: Typ
   }, [winner, setGameState]);
 
   useEffect(() => {
-    if (gameState === GameState.Finished && winner) {
+    if (gameState === GameState.Finished && winner && !isPractice) {
       startTransition(async () => {
         const formData = new FormData();
         formData.append('winnerId', winner.id);
@@ -178,8 +189,10 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount }: Typ
           toast({ title: 'Task Complete!', description: result.success });
         }
       });
+    } else if (gameState === GameState.Finished && winner && isPractice) {
+        toast({ title: 'Practice Complete!', description: `${winner.name} finished first!` });
     }
-  }, [gameState, winner, toast, taskAmount]);
+  }, [gameState, winner, toast, taskAmount, isPractice]);
 
 
   return (
@@ -192,6 +205,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount }: Typ
         isLoser={!!winner && winner.id !== user.id}
         gameState={gameState}
         countdown={countdown}
+        isPractice={isPractice}
         handleInputChange={handleUserInputChange}
       />
       <UserCard
@@ -202,6 +216,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount }: Typ
         isLoser={!!winner && winner.id !== opponent.id}
         gameState={gameState}
         countdown={countdown}
+        isPractice={isPractice}
       />
     </div>
   );
@@ -215,10 +230,11 @@ interface UserCardProps {
     isLoser: boolean;
     gameState: GameState;
     countdown: number;
+    isPractice: boolean;
     handleInputChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
-function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, countdown, handleInputChange }: UserCardProps) {
+function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, countdown, isPractice, handleInputChange }: UserCardProps) {
   const isFinished = gameState === GameState.Finished;
   const cardStateClass = cn({
     'border-green-500 shadow-green-500/20': isWinner,
@@ -237,7 +253,7 @@ function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, 
           </Avatar>
           <div className="text-left">
             <CardTitle className="text-2xl">{user.name}</CardTitle>
-            <CardDescription className="text-lg">{formatCurrency(user.balance)}</CardDescription>
+            {!isPractice && <CardDescription className="text-lg">{formatCurrency(user.balance)}</CardDescription>}
           </div>
         </div>
       </CardHeader>
