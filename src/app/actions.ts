@@ -14,7 +14,6 @@ async function createStripeAccount(user: User) {
   
   const account = await stripe.accounts.create({
     type: 'express',
-    country: 'US',
     business_type: 'individual',
     email: user.email,
     capabilities: {
