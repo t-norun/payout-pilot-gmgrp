@@ -7,7 +7,7 @@ import { getOpponent, getUser, updateUser, resetUsers } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
   if (!appUrl) {
     throw new Error('NEXT_PUBLIC_APP_URL is not set in the environment variables.');
   }
@@ -85,7 +85,7 @@ export async function requestPayout(formData: FormData) {
     const account = await stripe.accounts.retrieve(accountId);
 
     if (!account.payouts_enabled) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
       if (!appUrl) {
         throw new Error('NEXT_PUBLIC_APP_URL is not set in the environment variables.');
       }
