@@ -27,6 +27,22 @@ let mockUsers: User[] = [
     avatarUrl: 'https://placehold.co/100x100.png',
     balance: 50000,
     stripeAccountId: null,
+  },
+  {
+    id: 'user_3',
+    name: 'Ada Lovelace',
+    email: 'ada@payout.pilot',
+    avatarUrl: 'https://placehold.co/100x100.png',
+    balance: 75000,
+    stripeAccountId: null,
+  },
+  {
+    id: 'user_4',
+    name: 'Grace Hopper',
+    email: 'grace@payout.pilot',
+    avatarUrl: 'https://placehold.co/100x100.png',
+    balance: 100000,
+    stripeAccountId: null,
   }
 ];
 
@@ -43,6 +59,12 @@ export async function getOpponent(): Promise<User> {
     // Simulate async database call
     return Promise.resolve(mockUsers[1]);
 }
+
+export async function getOtherUsers(): Promise<User[]> {
+  // Returns all users except the main user (user_1)
+  return Promise.resolve(mockUsers.slice(1));
+}
+
 
 export async function updateUser(updates: Partial<User> & { id: string }): Promise<User> {
   const userIndex = mockUsers.findIndex(u => u.id === updates.id);

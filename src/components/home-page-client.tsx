@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { ScrollArea } from './ui/scroll-area';
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -27,6 +28,7 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 
 interface HomePageClientProps {
     user: User;
+    otherUsers: User[];
     isStripeConfigured: boolean;
 }
 
@@ -35,7 +37,9 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
   currency: 'USD',
 }).format(amount / 100);
 
-export function HomePageClient({ user, isStripeConfigured }: HomePageClientProps) {
+export function HomePageClient({ user, otherUsers, isStripeConfigured }: HomePageClientProps) {
+    const [taskAmount, setTaskAmount] = useState(1000);
+
     if (!isStripeConfigured) {
         return <StripeWarning/>
     }
@@ -43,45 +47,21 @@ export function HomePageClient({ user, isStripeConfigured }: HomePageClientProps
     return (
         <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
             <Header user={user} />
-            <main className="flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 p-4">
-                <TaskSetupForm user={user} />
+            <main className="flex w-full max-w-7xl flex-1 flex-col items-start justify-center gap-8 p-4 md:flex-row">
+                <div className="w-full md:w-1/2">
+                  <TaskSetupForm user={user} taskAmount={taskAmount} setTaskAmount={setTaskAmount} />
+                </div>
+                <div className="w-full md:w-1/2">
+                    <AvailablePartners user={user} otherUsers={otherUsers} taskAmount={taskAmount} />
+                </div>
             </main>
         </div>
     );
 }
 
-function TaskSetupForm({ user }: { user: User }) {
-    const [taskAmount, setTaskAmount] = useState(1000); // Default to $10.00
-    const router = useRouter();
-    const { toast } = useToast();
-    const [isPending, startTransition] = useTransition();
-
+function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: User, taskAmount: number, setTaskAmount: (value: number) => void }) {
     const feeAmount = taskAmount * 0.50;
     const totalAmount = taskAmount + feeAmount;
-
-    const handleStartTask = () => {
-       startTransition(async () => {
-          if(user.balance < totalAmount) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in wallet to start a task.' });
-            return;
-          }
-          const formData = new FormData();
-          formData.append('amount', taskAmount.toString());
-          const result = await createTask(formData);
-          
-          if (result && result.error) {
-              toast({ variant: 'destructive', title: 'Error', description: result.error });
-              return;
-          }
-          if (!result || !result.userClientSecret || !result.opponentClientSecret) {
-              toast({ variant: 'destructive', title: 'Error', description: 'Could not create task.' });
-              return;
-          }
-         
-          toast({ title: 'Partner Found!', description: 'Redirecting to skill verification...'});
-          router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
-      });
-    };
     
     return (
         <Card className="w-full shadow-2xl">
@@ -123,17 +103,97 @@ function TaskSetupForm({ user }: { user: User }) {
                     </div>
                 </div>
             </CardContent>
-            <CardFooter className="flex-col gap-4">
-               <Button onClick={handleStartTask} disabled={isPending} className="w-full max-w-sm">
-                 {isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Briefcase className="mr-2 h-5 w-5" />}
-                 Find a Partner
-               </Button>
+             <CardFooter className="flex-col gap-2">
                <p className="text-muted-foreground text-xs text-center px-4">
                  Your wallet must have sufficient funds ({formatCurrency(totalAmount)}) to be assigned a task.
                </p>
             </CardFooter>
         </Card>
     );
+}
+
+function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, otherUsers: User[], taskAmount: number }) {
+    const router = useRouter();
+    const { toast } = useToast();
+    const [isPending, startTransition] = useTransition();
+    const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null);
+    const totalAmount = taskAmount + (taskAmount * 0.5);
+
+    const handleStartTask = (opponent: User) => {
+       startTransition(async () => {
+          setSelectedOpponent(opponent.id);
+          if(user.balance < totalAmount) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in your wallet to start a task.' });
+            setSelectedOpponent(null);
+            return;
+          }
+           if(opponent.balance < totalAmount) {
+            toast({ variant: 'destructive', title: 'Error', description: `${opponent.name} has insufficient funds.` });
+            setSelectedOpponent(null);
+            return;
+          }
+
+          const formData = new FormData();
+          formData.append('amount', taskAmount.toString());
+          // In a real app, you'd pass the opponent's ID here.
+          // The current backend logic in actions.ts picks a static opponent.
+          const result = await createTask(formData);
+          
+          if (result && result.error) {
+              toast({ variant: 'destructive', title: 'Error', description: result.error });
+              setSelectedOpponent(null);
+              return;
+          }
+          if (!result || !result.userClientSecret || !result.opponentClientSecret) {
+              toast({ variant: 'destructive', title: 'Error', description: 'Could not create task.' });
+              setSelectedOpponent(null);
+              return;
+          }
+         
+          toast({ title: 'Partner Found!', description: 'Redirecting to skill verification...'});
+          router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
+      });
+    };
+
+    return (
+        <Card className="w-full shadow-2xl">
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                    <Users className="h-6 w-6 text-primary" />
+                    <CardTitle className="text-2xl font-bold">Available Partners</CardTitle>
+                </div>
+                <CardDescription>Select a partner to initiate a mutual skill verification.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <ScrollArea className="h-[350px] pr-4">
+                    <div className="flex flex-col gap-4">
+                        {otherUsers.map(opponent => (
+                            <div key={opponent.id} className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="flex items-center gap-4">
+                                    <Avatar>
+                                        <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
+                                        <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <p className="font-semibold">{opponent.name}</p>
+                                        <p className="text-sm text-muted-foreground">Balance: {formatCurrency(opponent.balance)}</p>
+                                    </div>
+                                </div>
+                                <Button 
+                                    size="sm" 
+                                    onClick={() => handleStartTask(opponent)}
+                                    disabled={isPending}
+                                >
+                                    {isPending && selectedOpponent === opponent.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
+                                    Initiate
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </CardContent>
+        </Card>
+    )
 }
 
 function Header({ user }: { user: User }) {
