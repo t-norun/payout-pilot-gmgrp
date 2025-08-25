@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Square } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { ScrollArea } from './ui/scroll-area';
+import { Checkbox } from './ui/checkbox';
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -113,96 +114,205 @@ function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: User, taskAm
 }
 
 function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, otherUsers: User[], taskAmount: number }) {
-    const router = useRouter();
-    const { toast } = useToast();
-    const [isPending, startTransition] = useTransition();
-    const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null);
     const totalAmount = taskAmount + (taskAmount * 0.5);
-
     const availablePartners = otherUsers.filter(partner => partner.balance === totalAmount);
 
-    const handleStartTask = (opponent: User) => {
-       startTransition(async () => {
-          setSelectedOpponent(opponent.id);
-          if(user.balance < totalAmount) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in your wallet to start a task.' });
-            setSelectedOpponent(null);
-            return;
-          }
-           if(opponent.balance < totalAmount) {
-            toast({ variant: 'destructive', title: 'Error', description: `${opponent.name} has insufficient funds.` });
-            setSelectedOpponent(null);
-            return;
-          }
-
-          const formData = new FormData();
-          formData.append('amount', taskAmount.toString());
-          // In a real app, you'd pass the opponent's ID here.
-          // The current backend logic in actions.ts picks a static opponent.
-          const result = await createTask(formData);
-          
-          if (result && result.error) {
-              toast({ variant: 'destructive', title: 'Error', description: result.error });
-              setSelectedOpponent(null);
-              return;
-          }
-          if (!result || !result.userClientSecret || !result.opponentClientSecret) {
-              toast({ variant: 'destructive', title: 'Error', description: 'Could not create task.' });
-              setSelectedOpponent(null);
-              return;
-          }
-         
-          toast({ title: 'Partner Found!', description: 'Redirecting to skill verification...'});
-          router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
-      });
-    };
+    const [selectedOpponent, setSelectedOpponent] = useState<User | null>(null);
 
     return (
-        <Card className="w-full shadow-2xl">
-            <CardHeader>
-                <div className="flex items-center gap-3">
-                    <Users className="h-6 w-6 text-primary" />
-                    <CardTitle className="text-2xl font-bold">Available Partners</CardTitle>
-                </div>
-                <CardDescription>Select a partner to initiate a mutual skill verification.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <ScrollArea className="h-[350px] pr-4">
-                    <div className="flex flex-col gap-4">
-                        {availablePartners.length > 0 ? (
-                            availablePartners.map(opponent => (
-                                <div key={opponent.id} className="flex items-center justify-between rounded-lg border p-3">
-                                    <div className="flex items-center gap-4">
-                                        <Avatar>
-                                            <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
-                                            <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
-                                        </Avatar>
-                                        <div>
-                                            <p className="font-semibold">{opponent.name}</p>
-                                            <p className="text-sm text-muted-foreground">Required Commitment: {formatCurrency(totalAmount)}</p>
-                                        </div>
-                                    </div>
-                                    <Button 
-                                        size="sm" 
-                                        onClick={() => handleStartTask(opponent)}
-                                        disabled={isPending}
-                                    >
-                                        {isPending && selectedOpponent === opponent.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
-                                        Request Task
-                                    </Button>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="text-center text-muted-foreground py-10">
-                                No available partners for the selected task fee.
-                            </div>
-                        )}
+        <>
+            <Card className="w-full shadow-2xl">
+                <CardHeader>
+                    <div className="flex items-center gap-3">
+                        <Users className="h-6 w-6 text-primary" />
+                        <CardTitle className="text-2xl font-bold">Available Partners</CardTitle>
                     </div>
-                </ScrollArea>
-            </CardContent>
-        </Card>
+                    <CardDescription>Select a partner to initiate a mutual skill verification.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ScrollArea className="h-[350px] pr-4">
+                        <div className="flex flex-col gap-4">
+                            {availablePartners.length > 0 ? (
+                                availablePartners.map(opponent => (
+                                    <div key={opponent.id} className="flex items-center justify-between rounded-lg border p-3">
+                                        <div className="flex items-center gap-4">
+                                            <Avatar>
+                                                <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
+                                                <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
+                                            </Avatar>
+                                            <div>
+                                                <p className="font-semibold">{opponent.name}</p>
+                                                <p className="text-sm text-muted-foreground">Required Commitment: {formatCurrency(totalAmount)}</p>
+                                            </div>
+                                        </div>
+                                        <Button 
+                                            size="sm" 
+                                            onClick={() => setSelectedOpponent(opponent)}
+                                        >
+                                            <Briefcase className="mr-2 h-4 w-4" />
+                                            Request Task
+                                        </Button>
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-center text-muted-foreground py-10">
+                                    No available partners for the selected task fee.
+                                </div>
+                            )}
+                        </div>
+                    </ScrollArea>
+                </CardContent>
+            </Card>
+
+            {selectedOpponent && (
+                <AgreementDialog 
+                    isOpen={!!selectedOpponent}
+                    onOpenChange={() => setSelectedOpponent(null)}
+                    user={user}
+                    opponent={selectedOpponent}
+                    taskAmount={taskAmount}
+                />
+            )}
+        </>
     )
 }
+
+
+interface AgreementDialogProps {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  user: User;
+  opponent: User;
+  taskAmount: number;
+}
+
+function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: AgreementDialogProps) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [userAgreed, setUserAgreed] = useState(false);
+  
+  // For demo purposes, we'll simulate the opponent agreeing after a short delay
+  const [opponentAgreed, setOpponentAgreed] = useState(false);
+  React.useEffect(() => {
+    if(isOpen) {
+        const timer = setTimeout(() => setOpponentAgreed(true), 1500);
+        return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+
+  const totalAmount = taskAmount + (taskAmount * 0.5);
+  const reward = totalAmount * 2 * 0.9;
+
+  const handleConfirmAndStart = () => {
+     startTransition(async () => {
+        if(user.balance < totalAmount) {
+          toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in your wallet to start a task.' });
+          return;
+        }
+         if(opponent.balance < totalAmount) {
+          toast({ variant: 'destructive', title: 'Error', description: `${opponent.name} has insufficient funds.` });
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append('amount', taskAmount.toString());
+        // In a real app, you'd pass the opponent's ID here.
+        // The current backend logic in actions.ts picks a static opponent.
+        const result = await createTask(formData);
+        
+        if (result && result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            return;
+        }
+        if (!result || !result.userClientSecret || !result.opponentClientSecret) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not create task.' });
+            return;
+        }
+       
+        toast({ title: 'Agreement Reached!', description: 'Redirecting to skill verification...'});
+        router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
+    });
+  };
+
+  // Reset state when dialog closes
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      setUserAgreed(false);
+      setOpponentAgreed(false);
+    }
+    onOpenChange(open);
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-2xl text-center">Task Agreement</DialogTitle>
+          <DialogDescription className="text-center">
+            Both parties must agree to the terms before the skill verification task can begin.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="grid grid-cols-2 gap-6 my-4">
+            <Card className="p-4 flex flex-col items-center text-center">
+                <Avatar className="h-16 w-16 mb-2">
+                    <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
+                    <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
+                </Avatar>
+                <CardTitle className="text-lg">{user.name}</CardTitle>
+                <CardDescription>(You)</CardDescription>
+            </Card>
+            <Card className="p-4 flex flex-col items-center text-center">
+                 <Avatar className="h-16 w-16 mb-2">
+                    <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
+                    <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
+                </Avatar>
+                <CardTitle className="text-lg">{opponent.name}</CardTitle>
+                <CardDescription>(Partner)</CardDescription>
+            </Card>
+        </div>
+
+        <Card className="bg-muted/50 p-4">
+            <CardContent className="p-0 grid gap-2 text-sm">
+                <h3 className="font-bold text-lg mb-2">Terms of Verification</h3>
+                <div className="flex justify-between"><span>Task Fee:</span> <span className="font-mono">{formatCurrency(taskAmount)}</span></div>
+                <div className="flex justify-between"><span>System Fee (50%):</span> <span className="font-mono">{formatCurrency(taskAmount * 0.5)}</span></div>
+                <div className="flex justify-between font-bold border-t pt-2"><span>Total Commitment (per person):</span> <span className="font-mono">{formatCurrency(totalAmount)}</span></div>
+                <div className="flex justify-between text-green-600 font-bold border-t pt-2 mt-2"><span>Potential Success Reward:</span> <span className="font-mono">{formatCurrency(reward)}</span></div>
+                 <p className="text-xs text-muted-foreground mt-2">
+                    The winner of the skill verification task (fastest correct completion) will receive the potential success reward. The other party forfeits their commitment.
+                 </p>
+            </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-2 gap-6 my-4">
+            <div className="flex items-center space-x-2">
+                <Checkbox id="user-agree" checked={userAgreed} onCheckedChange={(checked) => setUserAgreed(!!checked)} />
+                <Label htmlFor="user-agree" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                    I agree to the terms.
+                </Label>
+            </div>
+             <div className="flex items-center space-x-2">
+                {opponentAgreed ? <CheckSquare className="text-green-600" /> : <Loader2 className="animate-spin" />}
+                <Label htmlFor="opponent-agree" className="text-sm font-medium leading-none">
+                    {opponentAgreed ? `${opponent.name} has agreed.` : `Waiting for ${opponent.name}...`}
+                </Label>
+            </div>
+        </div>
+
+        <DialogFooter>
+          <Button onClick={handleConfirmAndStart} disabled={!userAgreed || !opponentAgreed || isPending} className="w-full">
+            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Confirm and Start Task
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function Header({ user }: { user: User }) {
   const [isDepositOpen, setDepositOpen] = useState(false);
@@ -463,5 +573,3 @@ function StripeWarning() {
         </div>
     );
 }
-
-    
