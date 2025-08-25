@@ -154,7 +154,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
           }
           return prev;
         });
-      }, 300 + Math.random() * 200); // Simulate typing speed
+      }, 500 + Math.random() * 400); // Simulate typing speed
       return () => clearInterval(opponentInterval);
     }
   }, [gameState, taskNumber, winner, opponent]);
