@@ -204,6 +204,7 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
 
   const totalAmount = taskAmount + (taskAmount * 0.5);
   const reward = totalAmount * 2 * 0.9;
+  const systemFee = taskAmount * 0.5;
 
   const handleConfirmAndStart = () => {
      startTransition(async () => {
@@ -275,17 +276,39 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
         </div>
 
         <Card className="bg-muted/50 p-4">
-            <CardContent className="p-0 grid gap-2 text-sm">
-                <h3 className="font-bold text-lg mb-2">Terms of Verification</h3>
-                <div className="flex justify-between"><span>Task Fee:</span> <span className="font-mono">{formatCurrency(taskAmount)}</span></div>
-                <div className="flex justify-between"><span>System Fee (50%):</span> <span className="font-mono">{formatCurrency(taskAmount * 0.5)}</span></div>
-                <div className="flex justify-between font-bold border-t pt-2"><span>Total Commitment (per person):</span> <span className="font-mono">{formatCurrency(totalAmount)}</span></div>
-                <div className="flex justify-between text-green-600 font-bold border-t pt-2 mt-2"><span>Potential Success Reward:</span> <span className="font-mono">{formatCurrency(reward)}</span></div>
+             <CardContent className="p-0 grid gap-2 text-sm">
+                 <h3 className="font-bold text-lg mb-2">Terms of Verification</h3>
+                 <div className="flex justify-between items-start">
+                     <span>Task Fee (per person):</span>
+                     <span className="font-mono">{formatCurrency(taskAmount)}</span>
+                 </div>
+                 <div className="flex justify-between items-start">
+                    <div>
+                        <span>System Fee (per person):</span>
+                        <p className="text-xs text-muted-foreground">This fee is a platform usage charge.</p>
+                    </div>
+                     <span className="font-mono">{formatCurrency(systemFee)}</span>
+                 </div>
+
+                 <div className="flex justify-between font-bold border-t pt-2 mt-2">
+                     <span>Total Commitment (per person):</span>
+                     <span className="font-mono">{formatCurrency(totalAmount)}</span>
+                 </div>
+                 
+                 <div className="flex flex-col text-green-600 font-bold border-t pt-2 mt-2">
+                    <div className="flex justify-between">
+                        <span>Potential Success Reward:</span>
+                        <span className="font-mono">{formatCurrency(reward)}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-normal mt-1">
+                        Paid by the system to the participant who completes the task correctly in the shortest time.
+                    </p>
+                 </div>
                  <p className="text-xs text-muted-foreground mt-2">
-                    The user who completes the skill verification task correctly in the shorter amount of time will receive the success reward. The other party's commitment is contributed to the reward.
+                     Note: The other participant's fee is not transferred as a reward.
                  </p>
-            </CardContent>
-        </Card>
+             </CardContent>
+         </Card>
 
         <div className="grid grid-cols-2 gap-6 my-4">
             <div className="flex items-center space-x-2">
