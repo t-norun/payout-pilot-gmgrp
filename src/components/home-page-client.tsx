@@ -119,7 +119,7 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, other
     const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null);
     const totalAmount = taskAmount + (taskAmount * 0.5);
 
-    const availablePartners = otherUsers.filter(partner => partner.balance >= totalAmount);
+    const availablePartners = otherUsers.filter(partner => partner.balance === totalAmount);
 
     const handleStartTask = (opponent: User) => {
        startTransition(async () => {
