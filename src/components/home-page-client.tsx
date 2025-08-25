@@ -38,7 +38,7 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
 }).format(amount / 100);
 
 export function HomePageClient({ user, otherUsers, isStripeConfigured }: HomePageClientProps) {
-    const [taskAmount, setTaskAmount] = useState(1000);
+    const [taskAmount, setTaskAmount] = useState(100); // Start with $1.00
 
     if (!isStripeConfigured) {
         return <StripeWarning/>
@@ -179,7 +179,7 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, other
                                         </Avatar>
                                         <div>
                                             <p className="font-semibold">{opponent.name}</p>
-                                            <p className="text-sm text-muted-foreground">Balance: {formatCurrency(opponent.balance)}</p>
+                                            <p className="text-sm text-muted-foreground">Required Commitment: {formatCurrency(totalAmount)}</p>
                                         </div>
                                     </div>
                                     <Button 
@@ -188,7 +188,7 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, other
                                         disabled={isPending}
                                     >
                                         {isPending && selectedOpponent === opponent.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
-                                        Initiate
+                                        Request Task
                                     </Button>
                                 </div>
                             ))

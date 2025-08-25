@@ -3,7 +3,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
-import { getOpponent, getUser, updateUser } from '@/lib/user';
+import { getOpponent, getUser, updateUser, resetUsers } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
@@ -171,28 +171,7 @@ export async function completeTask(formData: FormData) {
 }
 
 export async function resetDemo() {
-  const user = await getUser();
-  // We need to fetch the original user template to reset correctly
-   const originalUsers: User[] = [
-    {
-      id: 'user_1',
-      name: 'Satoshi Nakamoto',
-      email: 'satoshi@payout.pilot',
-      avatarUrl: 'https://placehold.co/100x100.png',
-      balance: 50000,
-      stripeAccountId: null,
-    },
-    {
-      id: 'user_2',
-      name: 'Vitalik Buterin',
-      email: 'vitalik@payout.pilot',
-      avatarUrl: 'https://placehold.co/100x100.png',
-      balance: 50000,
-      stripeAccountId: null,
-    }
-  ];
-  const userToReset = originalUsers.find(u => u.id === user.id) || originalUsers[0];
-  await updateUser({ ...userToReset });
+  resetUsers();
   revalidatePath('/');
   revalidatePath('/task');
 }

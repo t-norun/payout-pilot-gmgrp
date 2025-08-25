@@ -10,53 +10,63 @@ export type User = {
   stripeAccountId: string | null;
 };
 
-// Initialize with two mock users.
-let mockUsers: User[] = [
-  {
-    id: 'user_1',
-    name: 'Satoshi Nakamoto',
-    email: 'satoshi@payout.pilot',
-    avatarUrl: 'https://placehold.co/100x100.png',
-    balance: 50000,
-    stripeAccountId: null,
-  },
-  {
-    id: 'user_2',
-    name: 'Vitalik Buterin',
-    email: 'vitalik@payout.pilot',
-    avatarUrl: 'https://placehold.co/100x100.png',
-    balance: 50000,
-    stripeAccountId: null,
-  },
-  {
-    id: 'user_3',
-    name: 'Ada Lovelace',
-    email: 'ada@payout.pilot',
-    avatarUrl: 'https://placehold.co/100x100.png',
-    balance: 75000,
-    stripeAccountId: null,
-  },
-  {
-    id: 'user_4',
-    name: 'Grace Hopper',
-    email: 'grace@payout.pilot',
-    avatarUrl: 'https://placehold.co/100x100.png',
-    balance: 100000,
-    stripeAccountId: null,
+const firstNames = ['Ada', 'Grace', 'Vint', 'Tim', 'Margaret', 'John', 'Jane'];
+const lastNames = ['Lovelace', 'Hopper', 'Cerf', 'Berners-Lee', 'Hamilton', 'Doe', 'Smith'];
+
+function generateMockUsers(): User[] {
+  const users: User[] = [
+    {
+      id: 'user_1',
+      name: 'Satoshi Nakamoto',
+      email: 'satoshi@payout.pilot',
+      avatarUrl: 'https://placehold.co/100x100.png',
+      balance: 50000, // $500
+      stripeAccountId: null,
+    },
+    {
+      id: 'user_2',
+      name: 'Vitalik Buterin',
+      email: 'vitalik@payout.pilot',
+      avatarUrl: 'https://placehold.co/100x100.png',
+      balance: 50000, // $500
+      stripeAccountId: null,
+    }
+  ];
+
+  // Generate 100 test users for task fees from $1 to $100
+  for (let i = 1; i <= 100; i++) {
+    const taskFee = i * 100; // $1 to $100 in cents
+    const totalCommitment = taskFee + (taskFee * 0.5);
+    const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+    const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+    const name = `${firstName} ${lastName}`;
+    
+    users.push({
+      id: `user_test_${i + 2}`,
+      name: name,
+      email: `${name.toLowerCase().replace(' ', '.')}@example.com`,
+      avatarUrl: `https://placehold.co/100x100.png`,
+      balance: totalCommitment,
+      stripeAccountId: null,
+    });
   }
-];
+  
+  return users;
+}
+
+
+let mockUsers: User[] = generateMockUsers();
 
 
 // In this demo, we'll always treat user_1 as the main user 
-// and user_2 as their opponent.
-
 export async function getUser(): Promise<User> {
   // Simulate async database call
   return Promise.resolve(mockUsers[0]);
 }
 
 export async function getOpponent(): Promise<User> {
-    // Simulate async database call
+    // For the challenge screen, we'll still need a static opponent.
+    // In a real app, this would be the selected partner.
     return Promise.resolve(mockUsers[1]);
 }
 
@@ -76,4 +86,8 @@ export async function updateUser(updates: Partial<User> & { id: string }): Promi
   }
   // Simulate async database call
   return Promise.resolve(mockUsers[userIndex]);
+}
+
+export function resetUsers() {
+    mockUsers = generateMockUsers();
 }
