@@ -119,6 +119,8 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, other
     const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null);
     const totalAmount = taskAmount + (taskAmount * 0.5);
 
+    const availablePartners = otherUsers.filter(partner => partner.balance >= totalAmount);
+
     const handleStartTask = (opponent: User) => {
        startTransition(async () => {
           setSelectedOpponent(opponent.id);
@@ -167,28 +169,34 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, other
             <CardContent>
                 <ScrollArea className="h-[350px] pr-4">
                     <div className="flex flex-col gap-4">
-                        {otherUsers.map(opponent => (
-                            <div key={opponent.id} className="flex items-center justify-between rounded-lg border p-3">
-                                <div className="flex items-center gap-4">
-                                    <Avatar>
-                                        <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
-                                        <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
-                                    </Avatar>
-                                    <div>
-                                        <p className="font-semibold">{opponent.name}</p>
-                                        <p className="text-sm text-muted-foreground">Balance: {formatCurrency(opponent.balance)}</p>
+                        {availablePartners.length > 0 ? (
+                            availablePartners.map(opponent => (
+                                <div key={opponent.id} className="flex items-center justify-between rounded-lg border p-3">
+                                    <div className="flex items-center gap-4">
+                                        <Avatar>
+                                            <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
+                                            <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                            <p className="font-semibold">{opponent.name}</p>
+                                            <p className="text-sm text-muted-foreground">Balance: {formatCurrency(opponent.balance)}</p>
+                                        </div>
                                     </div>
+                                    <Button 
+                                        size="sm" 
+                                        onClick={() => handleStartTask(opponent)}
+                                        disabled={isPending}
+                                    >
+                                        {isPending && selectedOpponent === opponent.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
+                                        Initiate
+                                    </Button>
                                 </div>
-                                <Button 
-                                    size="sm" 
-                                    onClick={() => handleStartTask(opponent)}
-                                    disabled={isPending}
-                                >
-                                    {isPending && selectedOpponent === opponent.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
-                                    Initiate
-                                </Button>
+                            ))
+                        ) : (
+                            <div className="text-center text-muted-foreground py-10">
+                                No available partners for the selected task fee.
                             </div>
-                        ))}
+                        )}
                     </div>
                 </ScrollArea>
             </CardContent>
@@ -455,3 +463,5 @@ function StripeWarning() {
         </div>
     );
 }
+
+    
