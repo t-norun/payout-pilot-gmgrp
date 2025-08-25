@@ -282,7 +282,7 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
                 <div className="flex justify-between font-bold border-t pt-2"><span>Total Commitment (per person):</span> <span className="font-mono">{formatCurrency(totalAmount)}</span></div>
                 <div className="flex justify-between text-green-600 font-bold border-t pt-2 mt-2"><span>Potential Success Reward:</span> <span className="font-mono">{formatCurrency(reward)}</span></div>
                  <p className="text-xs text-muted-foreground mt-2">
-                    The winner of the skill verification task (fastest correct completion) will receive the potential success reward. The other party forfeits their commitment.
+                    The user who completes the skill verification task correctly in the shorter amount of time will receive the success reward. The other party's commitment is contributed to the reward.
                  </p>
             </CardContent>
         </Card>
