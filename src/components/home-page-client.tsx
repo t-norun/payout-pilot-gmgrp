@@ -10,9 +10,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, Swords, ShieldX, Loader2, Landmark, ArrowLeftRight } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck } from "lucide-react";
 import { Logo } from "@/components/icons";
-import { resetDemo, createChallenge, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
+import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { User } from '@/lib/user';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -44,46 +44,42 @@ export function HomePageClient({ user, isStripeConfigured }: HomePageClientProps
         <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
             <Header user={user} />
             <main className="flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 p-4">
-                <ChallengeSetupForm user={user} />
+                <TaskSetupForm user={user} />
             </main>
         </div>
     );
 }
 
-function ChallengeSetupForm({ user }: { user: User }) {
-    const [challengeAmount, setChallengeAmount] = useState(1000); // Default to $10.00
+function TaskSetupForm({ user }: { user: User }) {
+    const [taskAmount, setTaskAmount] = useState(1000); // Default to $10.00
     const router = useRouter();
     const { toast } = useToast();
     const [isPending, startTransition] = useTransition();
 
-    const feeAmount = challengeAmount * 0.50;
-    const totalAmount = challengeAmount + feeAmount;
+    const feeAmount = taskAmount * 0.50;
+    const totalAmount = taskAmount + feeAmount;
 
-    const handleStartChallenge = () => {
+    const handleStartTask = () => {
        startTransition(async () => {
           if(user.balance < totalAmount) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in wallet to start challenge.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds in wallet to start a task.' });
             return;
           }
           const formData = new FormData();
-          formData.append('amount', challengeAmount.toString());
-          const result = await createChallenge(formData);
+          formData.append('amount', taskAmount.toString());
+          const result = await createTask(formData);
           
-          if (result && result.accountLinkUrl) {
-              window.open(result.accountLinkUrl, '_blank');
-              return;
-          }
           if (result && result.error) {
               toast({ variant: 'destructive', title: 'Error', description: result.error });
               return;
           }
           if (!result || !result.userClientSecret || !result.opponentClientSecret) {
-              toast({ variant: 'destructive', title: 'Error', description: 'Could not create challenge.' });
+              toast({ variant: 'destructive', title: 'Error', description: 'Could not create task.' });
               return;
           }
          
-          toast({ title: 'Match Found!', description: 'Redirecting to challenge...'});
-          router.push(`/challenge?amount=${challengeAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
+          toast({ title: 'Partner Found!', description: 'Redirecting to skill verification...'});
+          router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
       });
     };
     
@@ -91,26 +87,26 @@ function ChallengeSetupForm({ user }: { user: User }) {
         <Card className="w-full shadow-2xl">
             <CardHeader className="text-center">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
-                    <Swords className="h-10 w-10 text-primary" />
+                    <FileCheck className="h-10 w-10 text-primary" />
                 </div>
-                <CardTitle className="text-3xl font-bold">Set Your Challenge</CardTitle>
+                <CardTitle className="text-3xl font-bold">Request Skill Verification</CardTitle>
                 <CardDescription>
-                    Select the reward amount. You will be matched with another player wagering the same amount.
+                    Set the task fee. A partner will be assigned for mutual skill verification.
                 </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col items-center gap-6 pt-2">
                 <div className="w-full max-w-sm rounded-lg border p-4">
                     <div className="text-center">
-                        <p className="text-sm font-medium text-muted-foreground">REWARD</p>
-                        <p className="text-4xl font-bold text-primary">{formatCurrency(challengeAmount)}</p>
+                        <p className="text-sm font-medium text-muted-foreground">TASK FEE</p>
+                        <p className="text-4xl font-bold text-primary">{formatCurrency(taskAmount)}</p>
                     </div>
                 </div>
 
                 <div className="w-full px-4">
                     <Slider
-                        defaultValue={[challengeAmount]}
-                        value={[challengeAmount]}
-                        onValueChange={(value) => setChallengeAmount(value[0])}
+                        defaultValue={[taskAmount]}
+                        value={[taskAmount]}
+                        onValueChange={(value) => setTaskAmount(value[0])}
                         min={100} // $1.00
                         max={10000} // $100.00
                         step={100} // $1.00 increments
@@ -122,18 +118,18 @@ function ChallengeSetupForm({ user }: { user: User }) {
                         <p className="font-semibold">{formatCurrency(feeAmount)}</p>
                     </div>
                      <div>
-                        <p className="font-medium text-muted-foreground">Total Stake</p>
+                        <p className="font-medium text-muted-foreground">Total Commitment</p>
                         <p className="font-semibold">{formatCurrency(totalAmount)}</p>
                     </div>
                 </div>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-               <Button onClick={handleStartChallenge} disabled={isPending} className="w-full max-w-sm">
-                 {isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Swords className="mr-2 h-5 w-5" />}
-                 Find Match
+               <Button onClick={handleStartTask} disabled={isPending} className="w-full max-w-sm">
+                 {isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Briefcase className="mr-2 h-5 w-5" />}
+                 Find a Partner
                </Button>
                <p className="text-muted-foreground text-xs text-center px-4">
-                 Your wallet must have sufficient funds ({formatCurrency(totalAmount)}) to find a match.
+                 Your wallet must have sufficient funds ({formatCurrency(totalAmount)}) to be assigned a task.
                </p>
             </CardFooter>
         </Card>

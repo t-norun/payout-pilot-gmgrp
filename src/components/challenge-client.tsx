@@ -9,15 +9,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { RefreshCw, Loader2, Trophy, Home } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { useToast } from '@/hooks/use-toast';
-import { completeChallenge, resetDemo } from '@/app/actions';
+import { completeTask, resetDemo } from '@/app/actions';
 import type { User } from '@/lib/user';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
-interface ChallengeClientProps {
+interface TaskClientProps {
   user: User;
   opponent: User;
-  challengeAmount: number;
+  taskAmount: number;
   userClientSecret: string;
   opponentClientSecret: string;
 }
@@ -33,19 +33,19 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
   currency: 'USD',
 }).format(amount / 100);
 
-export function ChallengeClient({ user, opponent, challengeAmount }: ChallengeClientProps) {
+export function TaskClient({ user, opponent, taskAmount }: TaskClientProps) {
   const [gameState, setGameState] = useState<GameState>(GameState.Countdown);
   
   return (
     <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
       <Header />
       <main className="flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 p-4">
-        <TypingChallenge 
+        <TypingTask
           user={user} 
           opponent={opponent} 
           gameState={gameState} 
           setGameState={setGameState} 
-          challengeAmount={challengeAmount}
+          taskAmount={taskAmount}
         />
       </main>
     </div>
@@ -98,11 +98,11 @@ interface TypingGameProps {
   opponent: User;
   gameState: GameState;
   setGameState: React.Dispatch<React.SetStateAction<GameState>>;
-  challengeAmount: number;
+  taskAmount: number;
 }
 
-function TypingChallenge({ user, opponent, gameState, setGameState, challengeAmount }: TypingGameProps) {
-  const [challengeNumber, setChallengeNumber] = useState('');
+function TypingTask({ user, opponent, gameState, setGameState, taskAmount }: TypingGameProps) {
+  const [taskNumber, setTaskNumber] = useState('');
   const [userInput, setUserInput] = useState('');
   const [opponentInput, setOpponentInput] = useState('');
   const [winner, setWinner] = useState<User | null>(null);
@@ -110,9 +110,9 @@ function TypingChallenge({ user, opponent, gameState, setGameState, challengeAmo
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
-  // Generate challenge number
+  // Generate task number
   useEffect(() => {
-    setChallengeNumber(Array.from({ length: 10 }, () => Math.floor(Math.random() * 10)).join(''));
+    setTaskNumber(Array.from({ length: 10 }, () => Math.floor(Math.random() * 10)).join(''));
   }, []);
 
 
@@ -133,8 +133,8 @@ function TypingChallenge({ user, opponent, gameState, setGameState, challengeAmo
     if (gameState === GameState.InProgress) {
       const opponentInterval = setInterval(() => {
         setOpponentInput(prev => {
-          if (prev.length < challengeNumber.length) {
-            return challengeNumber.substring(0, prev.length + 1);
+          if (prev.length < taskNumber.length) {
+            return taskNumber.substring(0, prev.length + 1);
           }
           clearInterval(opponentInterval);
           if (!winner) {
@@ -145,15 +145,15 @@ function TypingChallenge({ user, opponent, gameState, setGameState, challengeAmo
       }, 300 + Math.random() * 200); // Simulate typing speed
       return () => clearInterval(opponentInterval);
     }
-  }, [gameState, challengeNumber, winner, opponent]);
+  }, [gameState, taskNumber, winner, opponent]);
   
   const handleUserInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const typedValue = e.target.value;
     if (gameState !== GameState.InProgress || winner) return;
 
-    if (challengeNumber.startsWith(typedValue)) {
+    if (taskNumber.startsWith(typedValue)) {
       setUserInput(typedValue);
-      if (typedValue.length === challengeNumber.length) {
+      if (typedValue.length === taskNumber.length) {
         setWinner(user);
       }
     }
@@ -170,34 +170,34 @@ function TypingChallenge({ user, opponent, gameState, setGameState, challengeAmo
       startTransition(async () => {
         const formData = new FormData();
         formData.append('winnerId', winner.id);
-        formData.append('rewardAmount', challengeAmount.toString());
-        const result = await completeChallenge(formData);
+        formData.append('taskAmount', taskAmount.toString());
+        const result = await completeTask(formData);
         if (result.error) {
-          toast({ variant: 'destructive', title: 'Payout Failed', description: result.error });
+          toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else if (result.success) {
-          toast({ title: 'Challenge Complete!', description: result.success });
+          toast({ title: 'Task Complete!', description: result.success });
         }
       });
     }
-  }, [gameState, winner, toast, challengeAmount]);
+  }, [gameState, winner, toast, taskAmount]);
 
 
   return (
     <div className="grid w-full grid-cols-1 gap-8 md:grid-cols-2">
-      <PlayerCard 
-        player={user} 
+      <UserCard
+        user={user} 
         inputValue={userInput}
-        challengeNumber={challengeNumber}
+        taskNumber={taskNumber}
         isWinner={winner?.id === user.id}
         isLoser={!!winner && winner.id !== user.id}
         gameState={gameState}
         countdown={countdown}
         handleInputChange={handleUserInputChange}
       />
-      <PlayerCard 
-        player={opponent}
+      <UserCard
+        user={opponent}
         inputValue={opponentInput} 
-        challengeNumber={challengeNumber}
+        taskNumber={taskNumber}
         isWinner={winner?.id === opponent.id}
         isLoser={!!winner && winner.id !== opponent.id}
         gameState={gameState}
@@ -207,10 +207,10 @@ function TypingChallenge({ user, opponent, gameState, setGameState, challengeAmo
   );
 }
 
-interface PlayerCardProps {
-    player: User;
+interface UserCardProps {
+    user: User;
     inputValue: string;
-    challengeNumber: string;
+    taskNumber: string;
     isWinner: boolean;
     isLoser: boolean;
     gameState: GameState;
@@ -218,7 +218,7 @@ interface PlayerCardProps {
     handleInputChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
-function PlayerCard({ player, inputValue, challengeNumber, isWinner, isLoser, gameState, countdown, handleInputChange }: PlayerCardProps) {
+function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, countdown, handleInputChange }: UserCardProps) {
   const isFinished = gameState === GameState.Finished;
   const cardStateClass = cn({
     'border-green-500 shadow-green-500/20': isWinner,
@@ -232,19 +232,19 @@ function PlayerCard({ player, inputValue, challengeNumber, isWinner, isLoser, ga
       <CardHeader>
         <div className="flex items-center justify-center gap-4">
           <Avatar className="h-16 w-16 border-2">
-            <AvatarImage src={player.avatarUrl} alt={player.name} data-ai-hint="avatar person" />
-            <AvatarFallback>{player.name.slice(0, 2)}</AvatarFallback>
+            <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
+            <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
           </Avatar>
           <div className="text-left">
-            <CardTitle className="text-2xl">{player.name}</CardTitle>
-            <CardDescription className="text-lg">{formatCurrency(player.balance)}</CardDescription>
+            <CardTitle className="text-2xl">{user.name}</CardTitle>
+            <CardDescription className="text-lg">{formatCurrency(user.balance)}</CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-4">
         <div className="h-16 w-full rounded-md border bg-muted p-4 font-mono text-3xl tracking-widest">
             {gameState === GameState.Countdown && <div className="flex justify-center items-center h-full">{countdown}</div>}
-            {(gameState === GameState.InProgress || isFinished) && challengeNumber}
+            {(gameState === GameState.InProgress || isFinished) && taskNumber}
         </div>
         <Input 
           type="text" 

@@ -3,7 +3,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
-import { getUser, updateUser } from '@/lib/user';
+import { getOpponent, getUser, updateUser } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
@@ -23,7 +23,7 @@ async function createStripeAccount(user: User) {
     business_profile: {
       url: appUrl,
       mcc: '5734', 
-      product_description: 'Receiving payouts from challenges on Payout Pilot',
+      product_description: 'Receiving payouts for tasks on Payout Pilot',
     },
   });
   await updateUser({ id: user.id, stripeAccountId: account.id });
@@ -84,7 +84,6 @@ export async function requestPayout(formData: FormData) {
 
     const account = await stripe.accounts.retrieve(accountId);
 
-    // If payouts are not yet enabled, the user needs to complete onboarding.
     if (!account.payouts_enabled) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL;
       if (!appUrl) {
@@ -96,11 +95,9 @@ export async function requestPayout(formData: FormData) {
         return_url: `${appUrl}/return`,
         type: 'account_onboarding',
       });
-      // Return the URL for the frontend to redirect the user
       return { accountLinkUrl: accountLink.url };
     }
 
-    // Payouts are enabled, so create the transfer.
     await stripe.transfers.create({
       amount: amount,
       currency: 'usd',
@@ -117,14 +114,60 @@ export async function requestPayout(formData: FormData) {
   }
 }
 
-export async function createChallenge(formData: FormData) {
-  // This function is kept for potential future use but is not currently active.
-  return { error: "This feature is not currently enabled." };
+export async function createTask(formData: FormData) {
+  const user = await getUser();
+  const opponent = await getOpponent();
+  const amount = parseInt(formData.get('amount') as string, 10);
+  const fee = amount * 0.5;
+  const totalStake = amount + fee;
+
+  if (user.balance < totalStake || opponent.balance < totalStake) {
+      return { error: 'A user has insufficient funds.' };
+  }
+
+  try {
+      const userPaymentIntent = await stripe.paymentIntents.create({
+          amount: totalStake,
+          currency: 'usd',
+          metadata: { userId: user.id, taskAmount: amount },
+      });
+      const opponentPaymentIntent = await stripe.paymentIntents.create({
+          amount: totalStake,
+          currency: 'usd',
+          metadata: { userId: opponent.id, taskAmount: amount },
+      });
+      return {
+          userClientSecret: userPaymentIntent.client_secret,
+          opponentClientSecret: opponentPaymentIntent.client_secret
+      };
+
+  } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+      return { error: `Failed to create task: ${errorMessage}` };
+  }
 }
 
-export async function completeChallenge(formData: FormData) {
-    // This function is kept for potential future use but is not currently active.
-    return { error: "This feature is not currently enabled." };
+export async function completeTask(formData: FormData) {
+    const winnerId = formData.get('winnerId') as string;
+    const taskAmount = parseInt(formData.get('taskAmount') as string, 10);
+    const fee = taskAmount * 0.5;
+    const totalStake = taskAmount + fee;
+    const reward = totalStake * 2 * 0.9; // 90% of the total pot
+
+    const user = await getUser();
+    const opponent = await getOpponent();
+
+    if (winnerId === user.id) {
+        await updateUser({ id: user.id, balance: user.balance - totalStake + reward });
+        await updateUser({ id: opponent.id, balance: opponent.balance - totalStake });
+    } else {
+        await updateUser({ id: opponent.id, balance: opponent.balance - totalStake + reward });
+        await updateUser({ id: user.id, balance: user.balance - totalStake });
+    }
+
+    revalidatePath('/');
+    revalidatePath('/task');
+    return { success: `Task complete. ${winnerId === user.id ? user.name : opponent.name} won ${formatCurrency(reward)}.` };
 }
 
 export async function resetDemo() {
@@ -151,7 +194,7 @@ export async function resetDemo() {
   const userToReset = originalUsers.find(u => u.id === user.id) || originalUsers[0];
   await updateUser({ ...userToReset });
   revalidatePath('/');
-  revalidatePath('/challenge');
+  revalidatePath('/task');
 }
 
 function formatCurrency(amount: number) {

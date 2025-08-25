@@ -1,8 +1,8 @@
 import { getUser, getOpponent } from "@/lib/user";
-import { ChallengeClient } from "@/components/challenge-client";
+import { TaskClient } from "@/components/challenge-client";
 import { redirect } from 'next/navigation';
 
-export default async function ChallengePage({
+export default async function TaskPage({
   searchParams,
 }: {
   searchParams: { [key: string]: string | string[] | undefined };
@@ -19,10 +19,10 @@ export default async function ChallengePage({
   }
 
   return (
-    <ChallengeClient
+    <TaskClient
       user={user}
       opponent={opponent}
-      challengeAmount={amount}
+      taskAmount={amount}
       userClientSecret={userClientSecret}
       opponentClientSecret={opponentClientSecret}
     />
