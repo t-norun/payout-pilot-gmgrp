@@ -7,10 +7,7 @@ import { getOpponent, getUser, updateUser, resetUsers } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
-  if (!appUrl) {
-    throw new Error('NEXT_PUBLIC_APP_URL is not set in the environment variables.');
-  }
+  const appUrl = 'http://localhost:9002';
   
   const account = await stripe.accounts.create({
     type: 'express',
@@ -85,10 +82,7 @@ export async function requestPayout(formData: FormData) {
     const account = await stripe.accounts.retrieve(accountId);
 
     if (!account.payouts_enabled) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
-      if (!appUrl) {
-        throw new Error('NEXT_PUBLIC_APP_URL is not set in the environment variables.');
-      }
+      const appUrl = 'http://localhost:9002';
       const accountLink = await stripe.accountLinks.create({
         account: account.id,
         refresh_url: `${appUrl}/refresh`,
@@ -143,7 +137,7 @@ export async function createTask(formData: FormData) {
 
   } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-      return { error: `Failed to create task: ${errorMessage}` };
+    return { error: `Failed to create task: ${errorMessage}` };
   }
 }
 
