@@ -255,60 +255,79 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
             Both parties must agree to the terms before the skill verification task can begin.
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="grid grid-cols-2 gap-6 my-4">
-            <Card className="p-4 flex flex-col items-center text-center">
-                <Avatar className="h-16 w-16 mb-2">
-                    <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
-                    <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
-                </Avatar>
-                <CardTitle className="text-lg">{user.name}</CardTitle>
-                <CardDescription>(You)</CardDescription>
-            </Card>
-            <Card className="p-4 flex flex-col items-center text-center">
-                 <Avatar className="h-16 w-16 mb-2">
-                    <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
-                    <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
-                </Avatar>
-                <CardTitle className="text-lg">{opponent.name}</CardTitle>
-                <CardDescription>(Partner)</CardDescription>
-            </Card>
-        </div>
 
         <Card className="bg-muted/50 p-4">
-             <CardContent className="p-0 grid gap-2 text-sm">
+            <CardHeader className="p-0 pb-4">
+                <CardTitle className="text-lg">Participants</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 grid grid-cols-2 gap-4">
+                <div className="flex items-center gap-3 rounded-md border bg-background p-3">
+                    <Avatar className="h-12 w-12">
+                        <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
+                        <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                        <p className="font-bold">{user.name}</p>
+                        <p className="text-xs text-muted-foreground">(You)</p>
+                    </div>
+                </div>
+                 <div className="flex items-center gap-3 rounded-md border bg-background p-3">
+                    <Avatar className="h-12 w-12">
+                        <AvatarImage src={opponent.avatarUrl} alt={opponent.name} data-ai-hint="avatar person" />
+                        <AvatarFallback>{opponent.name.slice(0, 2)}</AvatarFallback>
+                    </Avatar>
+                     <div>
+                        <p className="font-bold">{opponent.name}</p>
+                        <p className="text-xs text-muted-foreground">(Partner)</p>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+
+        <Card className="bg-muted/50 p-4">
+             <CardContent className="p-0 grid gap-3 text-sm">
                  <h3 className="font-bold text-lg mb-2">Terms of Verification</h3>
                  <div className="flex justify-between items-start">
-                     <span>Task Fee (per person):</span>
+                     <p className="font-medium">Task Fee (per person):</p>
                      <span className="font-mono">{formatCurrency(taskAmount)}</span>
                  </div>
                  <div className="flex justify-between items-start">
                     <div>
-                        <span>System Fee (per person):</span>
-                        <p className="text-xs text-muted-foreground">This fee is a platform usage charge.</p>
+                        <p className="font-medium">System Fee (per person):</p>
+                        <p className="text-xs text-muted-foreground">(This is a fixed platform usage charge.)</p>
                     </div>
                      <span className="font-mono">{formatCurrency(systemFee)}</span>
                  </div>
 
                  <div className="flex justify-between font-bold border-t pt-2 mt-2">
-                     <span>Total Commitment (per person):</span>
+                     <p>Total Commitment (per person):</p>
                      <span className="font-mono">{formatCurrency(totalAmount)}</span>
                  </div>
                  
                  <div className="flex flex-col text-green-600 font-bold border-t pt-2 mt-2">
                     <div className="flex justify-between">
-                        <span>Potential Success Reward:</span>
+                        <p>System-Provided Success Reward:</p>
                         <span className="font-mono">{formatCurrency(reward)}</span>
                     </div>
                     <p className="text-xs text-muted-foreground font-normal mt-1">
-                        Paid by the system to the participant who completes the task correctly in the shortest time.
+                        (This reward is provided directly by the system, not by the other participant.)
                     </p>
                  </div>
-                 <p className="text-xs text-muted-foreground mt-2">
-                     Note: The other participant's fee is not transferred as a reward.
-                 </p>
              </CardContent>
          </Card>
+         
+        <Card className="bg-muted/50 p-4">
+             <CardContent className="p-0 grid gap-2 text-xs">
+                 <h3 className="font-bold text-lg mb-2">Important Notes</h3>
+                 <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+                    <li>The reward comes entirely from the system’s resources.</li>
+                    <li>No participant’s fee is transferred to another participant.</li>
+                    <li>The task is based solely on skill verification.</li>
+                    <li>This agreement does not constitute gambling, betting, or any form of chance-based wagering.</li>
+                 </ul>
+             </CardContent>
+        </Card>
+
 
         <div className="grid grid-cols-2 gap-6 my-4">
             <div className="flex items-center space-x-2">
