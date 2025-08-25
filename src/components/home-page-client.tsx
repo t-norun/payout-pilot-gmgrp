@@ -11,17 +11,20 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell, LogOut } from "lucide-react";
 import { Logo } from "@/components/icons";
 import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import type { User } from '@/lib/user';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import type { User as AppUser } from '@/lib/user';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from './ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { ScrollArea } from './ui/scroll-area';
 import { Checkbox } from './ui/checkbox';
+import { useAuth } from '@/context/auth-context';
+import type { User as FirebaseUser } from 'firebase/auth';
+
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -29,9 +32,10 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 
 
 interface HomePageClientProps {
-    user: User;
-    otherUsers: User[];
+    user: AppUser;
+    otherUsers: AppUser[];
     isStripeConfigured: boolean;
+    authUser: FirebaseUser;
 }
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
@@ -39,7 +43,7 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
   currency: 'USD',
 }).format(amount / 100);
 
-export function HomePageClient({ user, otherUsers, isStripeConfigured }: HomePageClientProps) {
+export function HomePageClient({ user, otherUsers, isStripeConfigured, authUser }: HomePageClientProps) {
     const [taskAmount, setTaskAmount] = useState(100); // Start with $1.00
 
     if (!isStripeConfigured) {
@@ -48,7 +52,7 @@ export function HomePageClient({ user, otherUsers, isStripeConfigured }: HomePag
 
     return (
         <div className="flex min-h-screen w-full flex-col items-center bg-background text-foreground">
-            <Header user={user} />
+            <Header user={user} authUser={authUser} />
             <main className="flex w-full max-w-7xl flex-1 flex-col items-start justify-center gap-8 p-4 md:flex-row">
                 <div className="w-full md:w-1/2">
                   <TaskSetupForm user={user} taskAmount={taskAmount} setTaskAmount={setTaskAmount} />
@@ -61,7 +65,7 @@ export function HomePageClient({ user, otherUsers, isStripeConfigured }: HomePag
     );
 }
 
-function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: User, taskAmount: number, setTaskAmount: (value: number) => void }) {
+function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: AppUser, taskAmount: number, setTaskAmount: (value: number) => void }) {
     const feeAmount = taskAmount * 0.50;
     const totalAmount = taskAmount + feeAmount;
     
@@ -114,11 +118,11 @@ function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: User, taskAm
     );
 }
 
-function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, otherUsers: User[], taskAmount: number }) {
+function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, otherUsers: AppUser[], taskAmount: number }) {
     const totalAmount = taskAmount + (taskAmount * 0.5);
     const availablePartners = otherUsers.filter(partner => partner.balance === totalAmount);
 
-    const [selectedOpponent, setSelectedOpponent] = useState<User | null>(null);
+    const [selectedOpponent, setSelectedOpponent] = useState<AppUser | null>(null);
 
     return (
         <>
@@ -182,8 +186,8 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: User, other
 interface AgreementDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  user: User;
-  opponent: User;
+  user: AppUser;
+  opponent: AppUser;
   taskAmount: number;
 }
 
@@ -357,9 +361,10 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
 }
 
 
-function Header({ user }: { user: User }) {
+function Header({ user, authUser }: { user: AppUser, authUser: FirebaseUser }) {
   const [isDepositOpen, setDepositOpen] = useState(false);
   const [isPayoutOpen, setPayoutOpen] = useState(false);
+  const { logOut } = useAuth();
 
   return (
     <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
@@ -411,14 +416,29 @@ function Header({ user }: { user: User }) {
           </TooltipProvider>
         </form>
          <div className='flex items-center gap-3'>
-            <div className='text-right'>
-                <div className='font-bold text-sm'>{user.name}</div>
-                <div className='text-xs text-muted-foreground'>{formatCurrency(user.balance)}</div>
-            </div>
-            <Avatar>
-                <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
-                <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
-            </Avatar>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <div className='flex items-center gap-3 cursor-pointer'>
+                         <div className='text-right'>
+                            <div className='font-bold text-sm'>{authUser.displayName || authUser.email}</div>
+                            <div className='text-xs text-muted-foreground'>{formatCurrency(user.balance)}</div>
+                        </div>
+                        <Avatar>
+                            <AvatarImage src={authUser.photoURL || user.avatarUrl} alt={user.name} data-ai-hint="avatar person" />
+                            <AvatarFallback>{user.name.slice(0, 2)}</AvatarFallback>
+                        </Avatar>
+                    </div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem disabled>
+                      Logged in as <strong>{authUser.email}</strong>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator/>
+                    <DropdownMenuItem onClick={logOut}>
+                      <LogOut className="mr-2" /> Log Out
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
       </div>
       <Elements stripe={stripePromise}>
@@ -519,7 +539,7 @@ function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange
   );
 }
 
-function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void, user: User }) {
+function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void, user: AppUser }) {
   const [amount, setAmount] = useState(user.balance);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
