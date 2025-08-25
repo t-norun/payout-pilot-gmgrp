@@ -1,3 +1,4 @@
+
 import { getUser, getOtherUsers } from "@/lib/user";
 import { HomePageClient } from "@/components/home-page-client";
 
