@@ -20,7 +20,7 @@ function generateMockUsers(): User[] {
       id: 'user_1',
       name: 'Satoshi Nakamoto',
       email: 'satoshi@payout.pilot',
-      avatarUrl: 'https://placehold.co/100x100.png',
+      avatarUrl: 'https://picsum.photos/100/100',
       balance: 50000, // $500
       stripeAccountId: null,
     },
@@ -28,7 +28,7 @@ function generateMockUsers(): User[] {
       id: 'user_2',
       name: 'Vitalik Buterin',
       email: 'vitalik@payout.pilot',
-      avatarUrl: 'https://placehold.co/100x100.png',
+      avatarUrl: 'https://picsum.photos/100/100',
       balance: 50000, // $500
       stripeAccountId: null,
     }
@@ -46,7 +46,7 @@ function generateMockUsers(): User[] {
       id: `user_test_${i + 2}`,
       name: name,
       email: `${name.toLowerCase().replace(' ', '.')}@example.com`,
-      avatarUrl: `https://placehold.co/100x100.png`,
+      avatarUrl: `https://picsum.photos/100/100`,
       balance: totalCommitment,
       stripeAccountId: null,
     });
