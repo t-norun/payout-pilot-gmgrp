@@ -182,6 +182,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
       startTransition(async () => {
         const formData = new FormData();
         formData.append('winnerId', winner.id);
+        formData.append('opponentId', opponent.id);
         formData.append('taskAmount', taskAmount.toString());
         const result = await completeTask(formData);
         if (result.error) {
@@ -193,7 +194,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
     } else if (gameState === GameState.Finished && winner && isPractice) {
         toast({ title: 'Practice Complete!', description: `${winner.name} finished first!` });
     }
-  }, [gameState, winner, toast, taskAmount, isPractice]);
+  }, [gameState, winner, toast, taskAmount, isPractice, opponent.id]);
 
 
   return (

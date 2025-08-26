@@ -3,7 +3,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
-import { getOpponent, getUser, updateUser, resetUsers, joinWaitingList as joinWaitingListDb, getUserById } from '@/lib/user';
+import { getUser, updateUser, resetUsers, getOtherUsers, getUserById } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
@@ -116,7 +116,8 @@ export async function requestPayout(formData: FormData) {
 
 export async function createTask(formData: FormData) {
   const user = await getUser();
-  const opponent = await getOpponent();
+  const opponentId = formData.get('opponentId') as string;
+  const opponent = await getUserById(opponentId);
   const amount = parseInt(formData.get('amount') as string, 10);
   const fee = amount * 0.5;
   const totalStake = amount + fee;
@@ -126,19 +127,15 @@ export async function createTask(formData: FormData) {
   }
 
   try {
-      const userPaymentIntent = await stripe.paymentIntents.create({
-          amount: totalStake,
-          currency: 'usd',
-          metadata: { userId: user.id, taskAmount: amount },
-      });
-      const opponentPaymentIntent = await stripe.paymentIntents.create({
-          amount: totalStake,
-          currency: 'usd',
-          metadata: { userId: opponent.id, taskAmount: amount },
-      });
+      // Set both users to 'in-task' so they are removed from matching
+      await updateUser({ id: user.id, status: 'in-task' });
+      await updateUser({ id: opponent.id, status: 'in-task' });
+      
+      // For the demo, we don't need to process real payments for the task itself
+      // The client secrets are just to move the user to the challenge page
       return {
-          userClientSecret: userPaymentIntent.client_secret,
-          opponentClientSecret: opponentPaymentIntent.client_secret
+          userClientSecret: 'fake_secret_for_demo_1',
+          opponentClientSecret: 'fake_secret_for_demo_2'
       };
 
   } catch (error) {
@@ -147,8 +144,9 @@ export async function createTask(formData: FormData) {
   }
 }
 
-export async function joinWaitingList(userId: string, formData: FormData) {
-    const user = await getUserById(userId);
+
+export async function joinWaitingList(formData: FormData) {
+    const user = await getUser();
     const taskAmount = parseInt(formData.get('amount') as string, 10);
     const totalAmount = taskAmount + taskAmount * 0.5;
 
@@ -157,7 +155,11 @@ export async function joinWaitingList(userId: string, formData: FormData) {
     }
 
     try {
-        await joinWaitingListDb(user.id, taskAmount);
+        await updateUser({ 
+            id: user.id, 
+            status: 'waiting', 
+            taskAmount: taskAmount 
+        });
         revalidatePath('/');
         return { success: true };
     } catch (error) {
@@ -175,14 +177,15 @@ export async function completeTask(formData: FormData) {
     const reward = totalStake * 2 * 0.9; // 90% of the total pot
 
     const user = await getUser();
-    const opponent = await getOpponent();
+    const opponentId = formData.get('opponentId') as string;
+    const opponent = await getUserById(opponentId);
 
     if (winnerId === user.id) {
-        await updateUser({ id: user.id, balance: user.balance - totalStake + reward });
-        await updateUser({ id: opponent.id, balance: opponent.balance - totalStake });
+        await updateUser({ id: user.id, balance: user.balance - totalStake + reward, status: 'available', taskAmount: 0 });
+        await updateUser({ id: opponent.id, balance: opponent.balance - totalStake, status: 'available', taskAmount: 0 });
     } else {
-        await updateUser({ id: opponent.id, balance: opponent.balance - totalStake + reward });
-        await updateUser({ id: user.id, balance: user.balance - totalStake });
+        await updateUser({ id: opponent.id, balance: opponent.balance - totalStake + reward, status: 'available', taskAmount: 0 });
+        await updateUser({ id: user.id, balance: user.balance - totalStake, status: 'available', taskAmount: 0 });
     }
 
     revalidatePath('/');
@@ -191,7 +194,16 @@ export async function completeTask(formData: FormData) {
 }
 
 export async function resetDemo() {
-  resetUsers();
+  const allUsers = await getDocs(collection(db, 'users'));
+  const batch = writeBatch(db);
+  allUsers.forEach(userDoc => {
+    batch.update(userDoc.ref, { 
+        balance: 50000, 
+        status: 'available', 
+        taskAmount: 0 
+    });
+  });
+  await batch.commit();
   revalidatePath('/');
   revalidatePath('/task');
 }

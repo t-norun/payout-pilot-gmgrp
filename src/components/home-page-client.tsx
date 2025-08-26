@@ -32,6 +32,8 @@ interface AppUser {
   avatarUrl: string;
   balance: number;
   stripeAccountId: string | null;
+  status: 'available' | 'waiting' | 'in-task';
+  taskAmount: number;
 }
 
 function StripeWarning() {
@@ -171,7 +173,7 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
         startTransition(async () => {
             const formData = new FormData();
             formData.append('amount', taskAmount.toString());
-            const result = await joinWaitingList(user.id, formData);
+            const result = await joinWaitingList(formData);
 
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -199,8 +201,9 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
                 </p>
             </CardContent>
             <CardFooter>
-                 <Button onClick={handleJoin} disabled={isPending || user.balance < totalAmount} className="w-full">
-                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Join Matching Pool'}
+                 <Button onClick={handleJoin} disabled={isPending || user.balance < totalAmount || user.status === 'waiting'} className="w-full">
+                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {user.status === 'waiting' ? 'Waiting for a partner...' : 'Join Matching Pool'}
                  </Button>
             </CardFooter>
         </Card>
@@ -210,7 +213,9 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
 
 function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, otherUsers: AppUser[], taskAmount: number }) {
     const totalAmount = taskAmount + (taskAmount * 0.5);
-    const availablePartners = otherUsers.filter(partner => partner.balance === totalAmount);
+    const availablePartners = otherUsers.filter(partner => 
+        partner.status === 'waiting' && partner.taskAmount === taskAmount
+    );
 
     const [selectedOpponent, setSelectedOpponent] = useState<AppUser | null>(null);
 
@@ -237,12 +242,13 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, ot
                                             </Avatar>
                                             <div>
                                                 <p className="font-semibold">{opponent.name}</p>
-                                                <p className="text-sm text-muted-foreground">Required Commitment: {formatCurrency(totalAmount)}</p>
+                                                <p className="text-sm text-muted-foreground">Task Fee: {formatCurrency(opponent.taskAmount)}</p>
                                             </div>
                                         </div>
                                         <Button 
                                             size="sm" 
                                             onClick={() => setSelectedOpponent(opponent)}
+                                            disabled={user.balance < totalAmount}
                                         >
                                             <Briefcase className="mr-2 h-4 w-4" />
                                             Request Task
@@ -314,8 +320,7 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
 
         const formData = new FormData();
         formData.append('amount', taskAmount.toString());
-        // In a real app, you'd pass the opponent's ID here.
-        // The current backend logic in actions.ts picks a static opponent.
+        formData.append('opponentId', opponent.id);
         const result = await createTask(formData);
         
         if (result && result.error) {
@@ -328,7 +333,7 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
         }
        
         toast({ title: 'Agreement Reached!', description: 'Redirecting to skill verification...'});
-        router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}`);
+        router.push(`/challenge?amount=${taskAmount}&userClientSecret=${result.userClientSecret}&opponentClientSecret=${result.opponentClientSecret}&opponentId=${opponent.id}`);
     });
   };
 

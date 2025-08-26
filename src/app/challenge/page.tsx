@@ -1,4 +1,4 @@
-import { getUser, getOpponent } from "@/lib/user";
+import { getUser, getUserById } from "@/lib/user";
 import { TaskClient } from "@/components/challenge-client";
 import { redirect } from 'next/navigation';
 
@@ -8,7 +8,13 @@ export default async function TaskPage({
   searchParams: { [key: string]: string | string[] | undefined };
 }) {
   const user = await getUser();
-  const opponent = await getOpponent();
+
+  const opponentId = typeof searchParams.opponentId === 'string' ? searchParams.opponentId : null;
+  if (!opponentId) {
+    redirect('/');
+  }
+  const opponent = await getUserById(opponentId);
+
 
   const amount = typeof searchParams.amount === 'string' ? parseInt(searchParams.amount, 10) : 0;
   const userClientSecret = typeof searchParams.userClientSecret === 'string' ? searchParams.userClientSecret : null;

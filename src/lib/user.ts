@@ -20,7 +20,6 @@ import { User as FirebaseUser } from 'firebase/auth';
 
 // Firestoreのコレクション参照
 const usersCollection = collection(db, 'users');
-const waitingTasksCollection = collection(db, 'waitingTasks');
 
 
 export type User = {
@@ -30,22 +29,25 @@ export type User = {
   avatarUrl: string;
   balance: number; // in cents
   stripeAccountId: string | null;
+  status: 'available' | 'waiting' | 'in-task';
+  taskAmount: number; // in cents
   [key: string]: any; // Allow other properties
 };
 
-function toPlainObject(docData: any): User {
+function toPlainObject(docData: any): any {
+    if (!docData) return null;
     const plainObject: any = {};
     for (const key in docData) {
-        if (docData.hasOwnProperty(key)) {
+        if (Object.prototype.hasOwnProperty.call(docData, key)) {
             const value = docData[key];
             if (value instanceof Timestamp) {
                 plainObject[key] = value.toDate().toISOString();
-            } else {
+            } else if (value !== undefined) { // Explicitly filter out undefined
                 plainObject[key] = value;
             }
         }
     }
-    return plainObject as User;
+    return plainObject;
 }
 
 
@@ -64,7 +66,7 @@ export async function getUser(): Promise<User> {
   if (userSnap.exists()) {
     // FirestoreのドキュメントからUser型にキャストする
     const userData = userSnap.data();
-    return toPlainObject(userData);
+    return toPlainObject(userData) as User;
   } else {
     // 新規ユーザーの場合、Firestoreにデータを追加します。
     const newUser: User = {
@@ -74,6 +76,8 @@ export async function getUser(): Promise<User> {
       avatarUrl: firebaseUser.photoURL || '',
       balance: 50000, // 初期残高
       stripeAccountId: null,
+      status: 'available',
+      taskAmount: 0,
     };
     await setDoc(userRef, newUser);
     return newUser;
@@ -95,12 +99,12 @@ export async function getUserById(userId: string): Promise<User> {
   }
    // FirestoreのドキュメントからUser型にキャストする
   const userData = userSnap.data();
-  return toPlainObject(userData);
+  return toPlainObject(userData) as User;
 }
 
 
 /**
- * Firestoreからランダムな対戦相手を取得する
+ * Firestoreからランダムな対戦相手を取得する (This is now for practice mode)
  */
 export async function getOpponent(): Promise<User | null> {
   const firebaseUser = auth.currentUser;
@@ -129,7 +133,7 @@ export async function getOtherUsers(): Promise<User[]> {
   const q = query(usersCollection, where('id', '!=', firebaseUser.uid));
   const querySnapshot = await getDocs(q);
 
-  return querySnapshot.docs.map(doc => toPlainObject(doc.data()));
+  return querySnapshot.docs.map(doc => toPlainObject(doc.data()) as User);
 }
 
 
@@ -138,7 +142,9 @@ export async function getOtherUsers(): Promise<User[]> {
  */
 export async function updateUser(updates: Partial<User> & { id: string }): Promise<void> {
   const userRef = doc(usersCollection, updates.id);
-  await updateDoc(userRef, updates);
+  // Filter out undefined values from updates
+  const filteredUpdates = Object.fromEntries(Object.entries(updates).filter(([_, v]) => v !== undefined));
+  await updateDoc(userRef, filteredUpdates);
 }
 
 /**
@@ -150,31 +156,23 @@ export async function findUserByStripeAccountId(stripeAccountId: string): Promis
 
   if (querySnapshot.empty) return null;
 
-  return toPlainObject(querySnapshot.docs[0].data());
-}
-
-/**
- * ユーザーを待機リストに追加する
- */
-export async function joinWaitingList(userId: string, taskAmount: number): Promise<void> {
-  const waitingRef = doc(waitingTasksCollection, userId);
-  await setDoc(waitingRef, {
-    userId,
-    taskAmount,
-    createdAt: serverTimestamp(),
-  });
+  return toPlainObject(querySnapshot.docs[0].data()) as User;
 }
 
 
 /**
- * 全ユーザーの残高をリセットする
+ * 全ユーザーの残高とステータスをリセットする
  */
 export async function resetUsers() {
   const batch = writeBatch(db);
   const querySnapshot = await getDocs(usersCollection);
 
   querySnapshot.forEach((doc) => {
-    batch.update(doc.ref, { balance: 50000 });
+    batch.update(doc.ref, { 
+        balance: 50000, 
+        status: 'available', 
+        taskAmount: 0 
+    });
   });
 
   await batch.commit();
