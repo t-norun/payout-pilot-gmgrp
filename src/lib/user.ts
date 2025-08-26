@@ -44,7 +44,16 @@ export async function getUser(): Promise<User> {
   const userSnap = await getDoc(userRef);
 
   if (userSnap.exists()) {
-    return userSnap.data() as User;
+    // FirestoreのドキュメントからUser型にキャストする
+    const userData = userSnap.data();
+    return {
+      id: userData.id,
+      name: userData.name,
+      email: userData.email,
+      avatarUrl: userData.avatarUrl,
+      balance: userData.balance,
+      stripeAccountId: userData.stripeAccountId,
+    };
   } else {
     // 新規ユーザーの場合、Firestoreにデータを追加します。
     const newUser: User = {
@@ -73,7 +82,16 @@ export async function getUserById(userId: string): Promise<User> {
   if (!userSnap.exists()) {
     throw new Error("User not found.");
   }
-  return userSnap.data() as User;
+   // FirestoreのドキュメントからUser型にキャストする
+  const userData = userSnap.data();
+  return {
+      id: userData.id,
+      name: userData.name,
+      email: userData.email,
+      avatarUrl: userData.avatarUrl,
+      balance: userData.balance,
+      stripeAccountId: userData.stripeAccountId,
+  };
 }
 
 
@@ -107,7 +125,17 @@ export async function getOtherUsers(): Promise<User[]> {
   const q = query(usersCollection, where('id', '!=', firebaseUser.uid));
   const querySnapshot = await getDocs(q);
 
-  return querySnapshot.docs.map(doc => doc.data() as User);
+  return querySnapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+          id: data.id,
+          name: data.name,
+          email: data.email,
+          avatarUrl: data.avatarUrl,
+          balance: data.balance,
+          stripeAccountId: data.stripeAccountId,
+      }
+  });
 }
 
 

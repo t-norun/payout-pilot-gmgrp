@@ -197,6 +197,12 @@ export async function resetDemo() {
 }
 
 function formatCurrency(amount: number) {
+    if (amount === null || amount === undefined) {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+      }).format(0);
+    }
     return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
