@@ -7,7 +7,7 @@ import { getOpponent, getUser, updateUser, resetUsers } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9003';
   
   const account = await stripe.accounts.create({
     type: 'express',
@@ -82,7 +82,7 @@ export async function requestPayout(formData: FormData) {
     const account = await stripe.accounts.retrieve(accountId);
 
     if (!account.payouts_enabled) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9003';
       const accountLink = await stripe.accountLinks.create({
         account: account.id,
         refresh_url: `${appUrl}/refresh`,
