@@ -1,9 +1,25 @@
+// src/lib/user.ts
 
-// This is a mock in-memory "database" for demonstration purposes.
-// In a real application, you would use a proper database like Firestore, PostgreSQL, etc.
+import { db } from '@/lib/firebase';
+import {
+  doc,
+  getDoc,
+  updateDoc,
+  collection,
+  getDocs,
+  query,
+  where,
+  setDoc,
+  writeBatch
+} from 'firebase/firestore';
+import { auth } from '@/lib/firebase';
+import { User as FirebaseUser } from 'firebase/auth';
+
+// Firestoreのコレクション参照
+const usersCollection = collection(db, 'users');
 
 export type User = {
-  id: string;
+  id: string; // This will be the Firebase Auth UID
   name: string;
   email: string;
   avatarUrl: string;
@@ -11,84 +27,99 @@ export type User = {
   stripeAccountId: string | null;
 };
 
-const firstNames = ['Ada', 'Grace', 'Vint', 'Tim', 'Margaret', 'John', 'Jane'];
-const lastNames = ['Lovelace', 'Hopper', 'Cerf', 'Berners-Lee', 'Hamilton', 'Doe', 'Smith'];
-
-function generateMockUsers(): User[] {
-  const users: User[] = [
-    {
-      id: 'user_1',
-      name: 'Satoshi Nakamoto',
-      email: 'satoshi@payout.pilot',
-      avatarUrl: 'https://picsum.photos/100/100',
-      balance: 50000, // $500
-      stripeAccountId: null,
-    },
-    {
-      id: 'user_2',
-      name: 'Vitalik Buterin',
-      email: 'vitalik@payout.pilot',
-      avatarUrl: 'https://picsum.photos/100/100',
-      balance: 50000, // $500
-      stripeAccountId: null,
-    }
-  ];
-
-  // Generate 100 test users for task fees from $1 to $100
-  for (let i = 1; i <= 100; i++) {
-    const taskFee = i * 100; // $1 to $100 in cents
-    const totalCommitment = taskFee + (taskFee * 0.5);
-    const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
-    const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
-    const name = `${firstName} ${lastName}`;
-    
-    users.push({
-      id: `user_test_${i + 2}`,
-      name: name,
-      email: `${name.toLowerCase().replace(' ', '.')}@example.com`,
-      avatarUrl: `https://picsum.photos/100/100`,
-      balance: totalCommitment,
-      stripeAccountId: null,
-    });
-  }
-  
-  return users;
-}
-
-
-let mockUsers: User[] = generateMockUsers();
-
-
-// In this demo, we'll always treat user_1 as the main user 
+/**
+ * Firestoreから現在のユーザー情報を取得、または新規作成する
+ */
 export async function getUser(): Promise<User> {
-  // Simulate async database call
-  return Promise.resolve(mockUsers[0]);
-}
-
-export async function getOpponent(): Promise<User> {
-    // For the challenge screen, we'll still need a static opponent.
-    // In a real app, this would be the selected partner.
-    return Promise.resolve(mockUsers[1]);
-}
-
-export async function getOtherUsers(): Promise<User[]> {
-  // Returns all users except the main user (user_1)
-  return Promise.resolve(mockUsers.slice(1));
-}
-
-
-export async function updateUser(updates: Partial<User> & { id: string }): Promise<User> {
-  const userIndex = mockUsers.findIndex(u => u.id === updates.id);
-  if (userIndex !== -1) {
-    mockUsers[userIndex] = { ...mockUsers[userIndex], ...updates };
-  } else {
-    // This case shouldn't happen in the demo, but it's good practice
-    throw new Error(`User with id ${updates.id} not found.`);
+  const firebaseUser = auth.currentUser;
+  if (!firebaseUser) {
+    throw new Error("User not authenticated.");
   }
-  // Simulate async database call
-  return Promise.resolve(mockUsers[userIndex]);
+
+  const userRef = doc(usersCollection, firebaseUser.uid);
+  const userSnap = await getDoc(userRef);
+
+  if (userSnap.exists()) {
+    return userSnap.data() as User;
+  } else {
+    // 新規ユーザーの場合、Firestoreにデータを追加します。
+    const newUser: User = {
+      id: firebaseUser.uid,
+      name: firebaseUser.displayName || 'Guest User',
+      email: firebaseUser.email || '',
+      avatarUrl: firebaseUser.photoURL || '',
+      balance: 50000, // 初期残高
+      stripeAccountId: null,
+    };
+    await setDoc(userRef, newUser);
+    return newUser;
+  }
 }
 
-export function resetUsers() {
-    mockUsers = generateMockUsers();
+/**
+ * Firestoreからランダムな対戦相手を取得する
+ */
+export async function getOpponent(): Promise<User | null> {
+  const firebaseUser = auth.currentUser;
+  if (!firebaseUser) return null;
+
+  // 現在のユーザーIDを除外するクエリ
+  const q = query(usersCollection, where('id', '!=', firebaseUser.uid));
+  const querySnapshot = await getDocs(q);
+
+  if (querySnapshot.empty) return null;
+
+  // ランダムなユーザーを1人選択
+  const randomIndex = Math.floor(Math.random() * querySnapshot.size);
+  const opponentData = querySnapshot.docs[randomIndex].data() as User;
+
+  return opponentData;
+}
+
+/**
+ * Firestoreから他のすべてのユーザーを取得する
+ */
+export async function getOtherUsers(): Promise<User[]> {
+  const firebaseUser = auth.currentUser;
+  if (!firebaseUser) return [];
+
+  const q = query(usersCollection, where('id', '!=', firebaseUser.uid));
+  const querySnapshot = await getDocs(q);
+
+  return querySnapshot.docs.map(doc => doc.data() as User);
+}
+
+
+/**
+ * Firestoreでユーザー情報を更新する
+ */
+export async function updateUser(updates: Partial<User> & { id: string }): Promise<void> {
+  const userRef = doc(usersCollection, updates.id);
+  await updateDoc(userRef, updates);
+}
+
+/**
+ * StripeアカウントIDでユーザーを検索する
+ */
+export async function findUserByStripeAccountId(stripeAccountId: string): Promise<User | null> {
+  const q = query(usersCollection, where('stripeAccountId', '==', stripeAccountId));
+  const querySnapshot = await getDocs(q);
+
+  if (querySnapshot.empty) return null;
+
+  return querySnapshot.docs[0].data() as User;
+}
+
+/**
+ * 全ユーザーの残高をリセットする
+ */
+export async function resetUsers() {
+  const batch = writeBatch(db);
+  const querySnapshot = await getDocs(usersCollection);
+
+  querySnapshot.forEach((doc) => {
+    batch.update(doc.ref, { balance: 50000 });
+  });
+
+  await batch.commit();
 }
