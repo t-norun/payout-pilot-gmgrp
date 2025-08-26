@@ -83,13 +83,21 @@ interface HomePageClientProps {
     authUser: FirebaseUser;
 }
 
-const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-}).format(amount / 100);
+const formatCurrency = (amount: number) => {
+    if (amount === null || amount === undefined) {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+      }).format(0);
+    }
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+    }).format(amount / 100);
+}
 
 export function HomePageClient({ user, otherUsers, isStripeConfigured, authUser }: HomePageClientProps) {
-    const [taskAmount, setTaskAmount] = useState(100); // Start with $1.00
+    const [taskAmount, setTaskAmount] = useState(user.taskAmount > 0 ? user.taskAmount : 100);
 
     if (!isStripeConfigured) {
         return <StripeWarning/>
@@ -142,6 +150,7 @@ function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: AppUser, tas
                         min={100} // $1.00
                         max={10000} // $100.00
                         step={100} // $1.00 increments
+                        disabled={user.status === 'waiting'}
                     />
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-center text-sm w-full">
