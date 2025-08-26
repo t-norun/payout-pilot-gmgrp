@@ -3,7 +3,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
-import { getOpponent, getUser, updateUser, resetUsers, joinWaitingList as joinWaitingListDb } from '@/lib/user';
+import { getOpponent, getUser, updateUser, resetUsers, joinWaitingList as joinWaitingListDb, getUserById } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
@@ -147,8 +147,8 @@ export async function createTask(formData: FormData) {
   }
 }
 
-export async function joinWaitingList(formData: FormData) {
-    const user = await getUser();
+export async function joinWaitingList(userId: string, formData: FormData) {
+    const user = await getUserById(userId);
     const taskAmount = parseInt(formData.get('amount') as string, 10);
     const totalAmount = taskAmount + taskAmount * 0.5;
 

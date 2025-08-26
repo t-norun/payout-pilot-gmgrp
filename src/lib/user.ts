@@ -1,3 +1,4 @@
+
 // src/lib/user.ts
 
 import { db } from '@/lib/firebase';
@@ -58,6 +59,23 @@ export async function getUser(): Promise<User> {
     return newUser;
   }
 }
+
+/**
+ * FirestoreからIDでユーザー情報を取得する
+ */
+export async function getUserById(userId: string): Promise<User> {
+  if (!userId) {
+    throw new Error("User ID is required.");
+  }
+  const userRef = doc(usersCollection, userId);
+  const userSnap = await getDoc(userRef);
+
+  if (!userSnap.exists()) {
+    throw new Error("User not found.");
+  }
+  return userSnap.data() as User;
+}
+
 
 /**
  * Firestoreからランダムな対戦相手を取得する
