@@ -721,5 +721,3 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
     </Dialog>
   );
 }
-
-    

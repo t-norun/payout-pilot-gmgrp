@@ -18,6 +18,8 @@ type PlainUser = {
   avatarUrl: string;
   balance: number;
   stripeAccountId: string | null;
+  status: 'available' | 'waiting' | 'in-task';
+  taskAmount: number;
 };
 
 
