@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev -p 9002",
     "ngrok": "ngrok http 9002",
+    "dev:all": "concurrently \"npm:dev\" \"npm:ngrok\"",
     "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
     "build": "next build",
@@ -42,6 +43,7 @@
     "@stripe/stripe-js": "^4.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "concurrently": "^8.2.2",
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.6.0",
     "firebase": "^11.9.1",
