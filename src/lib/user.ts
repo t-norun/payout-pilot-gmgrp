@@ -1,4 +1,3 @@
-
 // src/lib/user.ts
 
 import { db } from '@/lib/firebase';
