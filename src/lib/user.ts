@@ -12,7 +12,8 @@ import {
   where,
   setDoc,
   writeBatch,
-  serverTimestamp
+  serverTimestamp,
+  Timestamp
 } from 'firebase/firestore';
 import { auth } from '@/lib/firebase';
 import { User as FirebaseUser } from 'firebase/auth';
@@ -29,7 +30,24 @@ export type User = {
   avatarUrl: string;
   balance: number; // in cents
   stripeAccountId: string | null;
+  [key: string]: any; // Allow other properties
 };
+
+function toPlainObject(docData: any): User {
+    const plainObject: any = {};
+    for (const key in docData) {
+        if (docData.hasOwnProperty(key)) {
+            const value = docData[key];
+            if (value instanceof Timestamp) {
+                plainObject[key] = value.toDate().toISOString();
+            } else {
+                plainObject[key] = value;
+            }
+        }
+    }
+    return plainObject as User;
+}
+
 
 /**
  * Firestoreから現在のユーザー情報を取得、または新規作成する
@@ -46,14 +64,7 @@ export async function getUser(): Promise<User> {
   if (userSnap.exists()) {
     // FirestoreのドキュメントからUser型にキャストする
     const userData = userSnap.data();
-    return {
-      id: userData.id,
-      name: userData.name,
-      email: userData.email,
-      avatarUrl: userData.avatarUrl,
-      balance: userData.balance,
-      stripeAccountId: userData.stripeAccountId,
-    };
+    return toPlainObject(userData);
   } else {
     // 新規ユーザーの場合、Firestoreにデータを追加します。
     const newUser: User = {
@@ -84,14 +95,7 @@ export async function getUserById(userId: string): Promise<User> {
   }
    // FirestoreのドキュメントからUser型にキャストする
   const userData = userSnap.data();
-  return {
-      id: userData.id,
-      name: userData.name,
-      email: userData.email,
-      avatarUrl: userData.avatarUrl,
-      balance: userData.balance,
-      stripeAccountId: userData.stripeAccountId,
-  };
+  return toPlainObject(userData);
 }
 
 
@@ -110,9 +114,9 @@ export async function getOpponent(): Promise<User | null> {
 
   // ランダムなユーザーを1人選択
   const randomIndex = Math.floor(Math.random() * querySnapshot.size);
-  const opponentData = querySnapshot.docs[randomIndex].data() as User;
+  const opponentData = querySnapshot.docs[randomIndex].data();
 
-  return opponentData;
+  return toPlainObject(opponentData);
 }
 
 /**
@@ -125,17 +129,7 @@ export async function getOtherUsers(): Promise<User[]> {
   const q = query(usersCollection, where('id', '!=', firebaseUser.uid));
   const querySnapshot = await getDocs(q);
 
-  return querySnapshot.docs.map(doc => {
-      const data = doc.data();
-      return {
-          id: data.id,
-          name: data.name,
-          email: data.email,
-          avatarUrl: data.avatarUrl,
-          balance: data.balance,
-          stripeAccountId: data.stripeAccountId,
-      }
-  });
+  return querySnapshot.docs.map(doc => toPlainObject(doc.data()));
 }
 
 
@@ -156,7 +150,7 @@ export async function findUserByStripeAccountId(stripeAccountId: string): Promis
 
   if (querySnapshot.empty) return null;
 
-  return querySnapshot.docs[0].data() as User;
+  return toPlainObject(querySnapshot.docs[0].data());
 }
 
 /**

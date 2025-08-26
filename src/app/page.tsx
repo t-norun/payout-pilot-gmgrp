@@ -25,8 +25,8 @@ export default function Home() {
   const { user: authUser, loading } = useAuth();
   const router = useRouter();
   
-  const [user, setUser] = React.useState<PlainUser | null>(null);
-  const [otherUsers, setOtherUsers] = React.useState<PlainUser[]>([]);
+  const [user, setUser] = React.useState<User | null>(null);
+  const [otherUsers, setOtherUsers] = React.useState<User[]>([]);
   const [isStripeConfigured, setIsStripeConfigured] = React.useState(false);
 
   useEffect(() => {
@@ -38,19 +38,8 @@ export default function Home() {
           const userData = await getUser();
           const otherUsersData = await getOtherUsers();
           
-          // FirebaseのUserオブジェクトをプレーンなオブジェクトに明示的に変換する
-          // これにより、シリアライズ不可能な型（Timestampなど）がpropsに含まれるのを防ぐ
-          const toPlainUser = (u: User): PlainUser => ({
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            avatarUrl: u.avatarUrl,
-            balance: u.balance,
-            stripeAccountId: u.stripeAccountId,
-          });
-
-          setUser(toPlainUser(userData));
-          setOtherUsers(otherUsersData.map(toPlainUser));
+          setUser(userData);
+          setOtherUsers(otherUsersData);
           
           setIsStripeConfigured(!!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
         } catch (error) {
