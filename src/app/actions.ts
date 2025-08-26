@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
 import { getUser, updateUser, resetUsers, getOtherUsers, getUserById } from '@/lib/user';
 import type { User } from '@/lib/user';
-import { collection, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, writeBatch, doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { auth } from '@/lib/firebase';
 
@@ -148,8 +148,11 @@ export async function createTask(formData: FormData) {
 }
 
 
-export async function joinWaitingList(formData: FormData) {
-    const user = await getUser();
+export async function joinWaitingList(userId: string, formData: FormData) {
+    if (!userId) {
+        return { error: 'User not authenticated.' };
+    }
+    const user = await getUserById(userId);
     const taskAmount = parseInt(formData.get('amount') as string, 10);
     const totalAmount = taskAmount + taskAmount * 0.5;
 

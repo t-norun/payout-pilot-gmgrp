@@ -684,7 +684,7 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
         startTransition(async () => {
             const formData = new FormData();
             formData.append('amount', taskAmount.toString());
-            const result = await joinWaitingList(formData);
+            const result = await joinWaitingList(user.id, formData);
 
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -692,7 +692,7 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
                 toast({ title: 'Success!', description: 'You have been added to the matching pool.' });
             }
         });
-    }, [taskAmount, toast]);
+    }, [taskAmount, toast, user.id]);
 
     return (
         <Card className="w-full shadow-2xl">
