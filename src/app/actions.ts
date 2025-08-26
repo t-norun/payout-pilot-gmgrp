@@ -7,6 +7,7 @@ import { getUser, updateUser, resetUsers, getOtherUsers, getUserById } from '@/l
 import type { User } from '@/lib/user';
 import { collection, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { auth } from '@/lib/firebase';
 
 async function createStripeAccount(user: User) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
