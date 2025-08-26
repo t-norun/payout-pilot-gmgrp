@@ -24,16 +24,23 @@ export default function Home() {
       router.push('/login');
     } else if (authUser) {
       const fetchData = async () => {
-        const userData = await getUser();
-        const otherUsersData = await getOtherUsers();
-        
-        // FirebaseのUserオブジェクトをプレーンなオブジェクトに変換
-        const plainUser: PlainUser = { ...userData };
-        const plainOtherUsers: PlainUser[] = otherUsersData.map(u => ({ ...u }));
+        try {
+          const userData = await getUser();
+          const otherUsersData = await getOtherUsers();
+          
+          // FirebaseのUserオブジェクトをプレーンなオブジェクトに変換
+          const plainUser: PlainUser = { ...userData };
+          const plainOtherUsers: PlainUser[] = otherUsersData.map(u => ({ ...u }));
 
-        setUser(plainUser);
-        setOtherUsers(plainOtherUsers);
-        setIsStripeConfigured(!!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+          setUser(plainUser);
+          setOtherUsers(plainOtherUsers);
+          setIsStripeConfigured(!!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+        } catch (error) {
+            console.error("Failed to fetch user data:", error);
+            // エラーが発生した場合、ログインページにリダイレクトするか、エラーメッセージを表示する
+            // ここではログインページに戻す例
+            router.push('/login');
+        }
       };
       fetchData();
     }
