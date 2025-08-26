@@ -17,6 +17,9 @@ import {
 } from 'firebase/firestore';
 import { auth } from '@/lib/firebase';
 import { User as FirebaseUser } from 'firebase/auth';
+import { cookies } from 'next/headers';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { adminApp } from './firebase-admin';
 
 // Firestoreのコレクション参照
 const usersCollection = collection(db, 'users');
@@ -48,6 +51,31 @@ function toPlainObject(docData: any): any {
         }
     }
     return plainObject;
+}
+
+async function getFirebaseUser(): Promise<FirebaseUser | null> {
+    // Try to get user from client-side auth object (for client components)
+    if (auth.currentUser) {
+        return auth.currentUser;
+    }
+    
+    // If on server, try to get user from session cookie
+    try {
+        const cookieStore = cookies();
+        const sessionCookie = cookieStore.get('__session')?.value;
+        if (!sessionCookie) return null;
+
+        const adminAuth = getAdminAuth(adminApp);
+        const decodedToken = await adminAuth.verifySessionCookie(sessionCookie, true);
+        
+        // This is a bit of a hack since we don't have the full FirebaseUser object here
+        // But for getUser, we only need the UID.
+        return { uid: decodedToken.uid } as FirebaseUser;
+
+    } catch (error) {
+        console.error("Failed to verify session cookie:", error);
+        return null;
+    }
 }
 
 
@@ -107,7 +135,7 @@ export async function getUserById(userId: string): Promise<User> {
  * Firestoreからランダムな対戦相手を取得する (This is now for practice mode)
  */
 export async function getOpponent(): Promise<User | null> {
-  const firebaseUser = auth.currentUser;
+  const firebaseUser = await getFirebaseUser();
   if (!firebaseUser) return null;
 
   // 現在のユーザーIDを除外するクエリ
@@ -127,7 +155,7 @@ export async function getOpponent(): Promise<User | null> {
  * Firestoreから他のすべてのユーザーを取得する
  */
 export async function getOtherUsers(): Promise<User[]> {
-  const firebaseUser = auth.currentUser;
+  const firebaseUser = await getFirebaseUser();
   if (!firebaseUser) return [];
 
   const q = query(usersCollection, where('id', '!=', firebaseUser.uid));

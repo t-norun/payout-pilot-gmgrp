@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
 import { getUser, updateUser, resetUsers, getOtherUsers, getUserById } from '@/lib/user';
 import type { User } from '@/lib/user';
+import { collection, getDocs, writeBatch } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 async function createStripeAccount(user: User) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -194,16 +196,7 @@ export async function completeTask(formData: FormData) {
 }
 
 export async function resetDemo() {
-  const allUsers = await getDocs(collection(db, 'users'));
-  const batch = writeBatch(db);
-  allUsers.forEach(userDoc => {
-    batch.update(userDoc.ref, { 
-        balance: 50000, 
-        status: 'available', 
-        taskAmount: 0 
-    });
-  });
-  await batch.commit();
+  await resetUsers();
   revalidatePath('/');
   revalidatePath('/task');
 }
