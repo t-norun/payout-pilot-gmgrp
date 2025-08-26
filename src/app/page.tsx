@@ -64,7 +64,7 @@ export default function Home() {
   }, [authUser, loading, router]);
 
 
-  if (loading || !authUser || !user) {
+  if (loading || !user) {
     return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
