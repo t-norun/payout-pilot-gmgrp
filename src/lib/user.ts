@@ -10,13 +10,16 @@ import {
   query,
   where,
   setDoc,
-  writeBatch
+  writeBatch,
+  serverTimestamp
 } from 'firebase/firestore';
 import { auth } from '@/lib/firebase';
 import { User as FirebaseUser } from 'firebase/auth';
 
 // Firestoreのコレクション参照
 const usersCollection = collection(db, 'users');
+const waitingTasksCollection = collection(db, 'waitingTasks');
+
 
 export type User = {
   id: string; // This will be the Firebase Auth UID
@@ -109,6 +112,19 @@ export async function findUserByStripeAccountId(stripeAccountId: string): Promis
 
   return querySnapshot.docs[0].data() as User;
 }
+
+/**
+ * ユーザーを待機リストに追加する
+ */
+export async function joinWaitingList(userId: string, taskAmount: number): Promise<void> {
+  const waitingRef = doc(waitingTasksCollection, userId);
+  await setDoc(waitingRef, {
+    userId,
+    taskAmount,
+    createdAt: serverTimestamp(),
+  });
+}
+
 
 /**
  * 全ユーザーの残高をリセットする

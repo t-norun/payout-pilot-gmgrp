@@ -11,9 +11,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell, LogOut } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell, LogOut, Clock } from "lucide-react";
 import { Logo } from "@/components/icons";
-import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
+import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout, joinWaitingList } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { User as AppUser } from '@/lib/user';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from './ui/dropdown-menu';
@@ -57,8 +57,9 @@ export function HomePageClient({ user, otherUsers, isStripeConfigured, authUser 
                 <div className="w-full md:w-1/2">
                   <TaskSetupForm user={user} taskAmount={taskAmount} setTaskAmount={setTaskAmount} />
                 </div>
-                <div className="w-full md:w-1/2">
+                <div className="w-full space-y-8 md:w-1/2">
                     <AvailablePartners user={user} otherUsers={otherUsers} taskAmount={taskAmount} />
+                    <JoinMatchingPool taskAmount={taskAmount} user={user} />
                 </div>
             </main>
         </div>
@@ -118,6 +119,52 @@ function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: AppUser, tas
     );
 }
 
+function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppUser }) {
+    const [isPending, startTransition] = useTransition();
+    const { toast } = useToast();
+    const totalAmount = taskAmount + taskAmount * 0.5;
+
+    const handleJoin = () => {
+        startTransition(async () => {
+            const formData = new FormData();
+            formData.append('amount', taskAmount.toString());
+            const result = await joinWaitingList(formData);
+
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                toast({ title: 'Success!', description: 'You have been added to the matching pool.' });
+            }
+        });
+    };
+
+    return (
+        <Card className="w-full shadow-2xl">
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                    <Clock className="h-6 w-6 text-primary" />
+                    <CardTitle className="text-2xl font-bold">Automatic Matching</CardTitle>
+                </div>
+                <CardDescription>
+                    Can't find a partner? Join the waiting list to be matched automatically.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-center text-muted-foreground">
+                    You will be matched with another user who has set the same task fee of{' '}
+                    <span className="font-bold text-primary">{formatCurrency(taskAmount)}</span>.
+                </p>
+            </CardContent>
+            <CardFooter>
+                 <Button onClick={handleJoin} disabled={isPending || user.balance < totalAmount} className="w-full">
+                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Join Matching Pool'}
+                 </Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+
 function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, otherUsers: AppUser[], taskAmount: number }) {
     const totalAmount = taskAmount + (taskAmount * 0.5);
     const availablePartners = otherUsers.filter(partner => partner.balance === totalAmount);
@@ -135,7 +182,7 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, ot
                     <CardDescription>Select a partner to initiate a mutual skill verification.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <ScrollArea className="h-[350px] pr-4">
+                    <ScrollArea className="h-[250px] pr-4">
                         <div className="flex flex-col gap-4">
                             {availablePartners.length > 0 ? (
                                 availablePartners.map(opponent => (

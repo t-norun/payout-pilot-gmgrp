@@ -3,7 +3,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
-import { getOpponent, getUser, updateUser, resetUsers } from '@/lib/user';
+import { getOpponent, getUser, updateUser, resetUsers, joinWaitingList as joinWaitingListDb } from '@/lib/user';
 import type { User } from '@/lib/user';
 
 async function createStripeAccount(user: User) {
@@ -146,6 +146,26 @@ export async function createTask(formData: FormData) {
     return { error: `Failed to create task: ${errorMessage}` };
   }
 }
+
+export async function joinWaitingList(formData: FormData) {
+    const user = await getUser();
+    const taskAmount = parseInt(formData.get('amount') as string, 10);
+    const totalAmount = taskAmount + taskAmount * 0.5;
+
+    if (user.balance < totalAmount) {
+        return { error: `Insufficient funds. You need ${formatCurrency(totalAmount)} to join.` };
+    }
+
+    try {
+        await joinWaitingListDb(user.id, taskAmount);
+        revalidatePath('/');
+        return { success: true };
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+        return { error: `Failed to join waiting list: ${errorMessage}` };
+    }
+}
+
 
 export async function completeTask(formData: FormData) {
     const winnerId = formData.get('winnerId') as string;
