@@ -1,6 +1,6 @@
 
 'use client';
-import React, { useState, useTransition } from 'react';
+import React, { useState, useTransition, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { loadStripe } from '@stripe/stripe-js';
@@ -178,7 +178,7 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
     const { toast } = useToast();
     const totalAmount = taskAmount + taskAmount * 0.5;
 
-    const handleJoin = () => {
+    const handleJoin = useCallback(() => {
         startTransition(async () => {
             const formData = new FormData();
             formData.append('amount', taskAmount.toString());
@@ -190,7 +190,7 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
                 toast({ title: 'Success!', description: 'You have been added to the matching pool.' });
             }
         });
-    };
+    }, [taskAmount, toast]);
 
     return (
         <Card className="w-full shadow-2xl">
@@ -721,3 +721,5 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
     </Dialog>
   );
 }
+
+    
