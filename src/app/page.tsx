@@ -6,9 +6,19 @@ import { useAuth } from "@/context/auth-context";
 import { getUser, getOtherUsers, User } from "@/lib/user";
 import { HomePageClient } from "@/components/home-page-client";
 import { Loader2 } from 'lucide-react';
+import type { User as FirebaseUser } from 'firebase/auth';
+
 
 // HomePageClientに渡すためのプレーンなオブジェクト型
-type PlainUser = Omit<User, 'metadata'>;
+// Firebaseから取得した生のオブジェクトではなく、必要なデータだけを持つ安全な型を定義
+type PlainUser = {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string;
+  balance: number;
+  stripeAccountId: string | null;
+};
 
 
 export default function Home() {
@@ -28,17 +38,24 @@ export default function Home() {
           const userData = await getUser();
           const otherUsersData = await getOtherUsers();
           
-          // FirebaseのUserオブジェクトをプレーンなオブジェクトに変換
-          const plainUser: PlainUser = { ...userData };
-          const plainOtherUsers: PlainUser[] = otherUsersData.map(u => ({ ...u }));
+          // FirebaseのUserオブジェクトをプレーンなオブジェクトに明示的に変換する
+          // これにより、シリアライズ不可能な型（Timestampなど）がpropsに含まれるのを防ぐ
+          const toPlainUser = (u: User): PlainUser => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            avatarUrl: u.avatarUrl,
+            balance: u.balance,
+            stripeAccountId: u.stripeAccountId,
+          });
 
-          setUser(plainUser);
-          setOtherUsers(plainOtherUsers);
+          setUser(toPlainUser(userData));
+          setOtherUsers(otherUsersData.map(toPlainUser));
+          
           setIsStripeConfigured(!!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
         } catch (error) {
             console.error("Failed to fetch user data:", error);
             // エラーが発生した場合、ログインページにリダイレクトするか、エラーメッセージを表示する
-            // ここではログインページに戻す例
             router.push('/login');
         }
       };

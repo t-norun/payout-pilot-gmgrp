@@ -15,7 +15,6 @@ import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeft
 import { Logo } from "@/components/icons";
 import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout, joinWaitingList } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import type { User as AppUser } from '@/lib/user';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from './ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Input } from './ui/input';
@@ -24,6 +23,50 @@ import { ScrollArea } from './ui/scroll-area';
 import { Checkbox } from './ui/checkbox';
 import { useAuth } from '@/context/auth-context';
 import type { User as FirebaseUser } from 'firebase/auth';
+
+// サーバーから渡されるプレーンなUserオブジェクトの型
+interface AppUser {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string;
+  balance: number;
+  stripeAccountId: string | null;
+}
+
+function StripeWarning() {
+    return (
+        <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
+             <div className="absolute top-4 left-4 flex items-center gap-3">
+                <Logo className="h-7 w-7 text-primary" />
+                <h1 className="text-xl font-bold tracking-tight text-primary">
+                Payout Pilot
+                </h1>
+            </div>
+            <Card className="w-full max-w-lg">
+                <CardHeader className="text-center">
+                    <AlertTriangle className="mx-auto h-12 w-12 text-destructive" />
+                    <CardTitle className="mt-4 text-2xl">Stripe Not Configured</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Alert variant="destructive">
+                        <ShieldX className="h-4 w-4" />
+                        <AlertTitle>Action Required</AlertTitle>
+                        <AlertDescription>
+                            The application is missing critical Stripe API keys. Please add your Stripe Publishable Key to your environment variables to continue.
+                        </AlertDescription>
+                    </Alert>
+                    <div className="mt-4 rounded-md bg-muted p-4 text-sm">
+                        <p className="font-semibold">Need to find your keys?</p>
+                        <p className="text-muted-foreground">
+                            You can find your Stripe API keys on the <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Stripe Developer Dashboard</a>.
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
 
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
@@ -618,17 +661,13 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
   };
   
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    // If the input is empty, set amount to 0 to avoid NaN
-    const newAmount = value === '' ? 0 : Math.round(parseFloat(value) * 100);
-    setAmount(newAmount);
-  };
-
-  React.useEffect(() => {
-    if (isOpen) {
+    const value = Math.round(parseFloat(e.target.value) * 100);
+    if (value > user.balance) {
       setAmount(user.balance);
+    } else {
+      setAmount(value);
     }
-  }, [isOpen, user.balance]);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -636,26 +675,30 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
         <DialogHeader>
           <DialogTitle>Request Payout</DialogTitle>
           <DialogDescription>
-            Enter the amount you'd like to withdraw. Funds will be sent to your connected bank account.
-            First-time payouts require identity verification via Stripe.
+            Request a payout to your connected bank account. Payouts may take 3-5 business days.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="payout-amount" className="text-right">Amount</Label>
-                <Input 
-                    id="payout-amount" 
-                    type="number"
-                    value={amount / 100} 
-                    onChange={handleAmountChange}
-                    className="col-span-3"
-                    max={user.balance / 100}
-                    step="0.01"
-                />
-            </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="payout-amount" className="text-right">
+              Amount
+            </Label>
+            <Input
+              id="payout-amount"
+              type="number"
+              value={amount / 100}
+              onChange={handleAmountChange}
+              className="col-span-3"
+              step="0.01"
+              max={user.balance / 100}
+            />
+          </div>
+          <div className="col-span-4 text-right text-xs text-muted-foreground">
+            Available: {formatCurrency(user.balance)}
+          </div>
         </div>
         <DialogFooter>
-          <Button onClick={handlePayout} disabled={isPending || amount <= 0 || amount > user.balance}>
+          <Button onClick={handlePayout} disabled={isPending || amount <= 0}>
             {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Request Payout of {formatCurrency(amount)}
           </Button>
@@ -663,36 +706,4 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
       </DialogContent>
     </Dialog>
   );
-}
-
-
-function StripeWarning() {
-    return (
-        <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
-            <Card className="w-full max-w-md text-center">
-                <CardHeader>
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-                    <ShieldX className="h-10 w-10 text-destructive" />
-                </div>
-                <CardTitle className="mt-4 text-2xl font-bold">Stripe Not Configured</CardTitle>
-                <CardDescription>
-                    This application requires Stripe to function.
-                </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center gap-4">
-                <Alert variant="destructive">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Action Required</AlertTitle>
-                    <AlertDescription>
-                        Please add your Stripe secret and publishable keys to a{' '}
-                        <code className="relative mx-1 rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold">
-                        .env.local
-                        </code>{' '}
-                        file in the project root.
-                    </AlertDescription>
-                </Alert>
-                </CardContent>
-            </Card>
-        </div>
-    );
 }
