@@ -11,9 +11,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell, LogOut } from "lucide-react";
+import { RefreshCw, AlertTriangle, Wallet, ShieldX, Loader2, Landmark, ArrowLeftRight, Briefcase, FileCheck, Users, CheckSquare, Dumbbell, LogOut, Clock } from "lucide-react";
 import { Logo } from "@/components/icons";
-import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout } from '@/app/actions';
+import { resetDemo, createTask, addFundsToWallet, confirmDeposit, requestPayout, joinWaitingList } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from './ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
@@ -23,7 +23,6 @@ import { ScrollArea } from './ui/scroll-area';
 import { Checkbox } from './ui/checkbox';
 import { useAuth } from '@/context/auth-context';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { JoinMatchingPool } from './join-matching-pool';
 
 // サーバーから渡されるプレーンなUserオブジェクトの型
 interface AppUser {
@@ -675,3 +674,51 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
     </Dialog>
   );
 }
+
+function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppUser }) {
+    const [isPending, startTransition] = useTransition();
+    const { toast } = useToast();
+    const totalAmount = taskAmount + taskAmount * 0.5;
+
+    const handleJoin = useCallback(() => {
+        startTransition(async () => {
+            const formData = new FormData();
+            formData.append('amount', taskAmount.toString());
+            const result = await joinWaitingList(formData);
+
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                toast({ title: 'Success!', description: 'You have been added to the matching pool.' });
+            }
+        });
+    }, [taskAmount, toast]);
+
+    return (
+        <Card className="w-full shadow-2xl">
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                    <Clock className="h-6 w-6 text-primary" />
+                    <CardTitle className="text-2xl font-bold">Automatic Matching</CardTitle>
+                </div>
+                <CardDescription>
+                    Can't find a partner? Join the waiting list to be matched automatically.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-center text-muted-foreground">
+                    You will be matched with another user who has set the same task fee of{' '}
+                    <span className="font-bold text-primary">{formatCurrency(taskAmount)}</span>.
+                </p>
+            </CardContent>
+            <CardFooter>
+                 <Button onClick={handleJoin} disabled={isPending || user.balance < totalAmount || user.status === 'waiting'} className="w-full">
+                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {user.status === 'waiting' ? 'Waiting for a partner...' : 'Join Matching Pool'}
+                 </Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+    
