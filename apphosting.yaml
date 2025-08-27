@@ -4,4 +4,10 @@
 runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
-  maxInstances: 1
+  maxInstances: 10
+# Required for Server Actions to work.
+headers:
+  - path: /
+    headers:
+      - key: 'Cache-Control'
+        value: 'private, no-cache, no-store, max-age=0, must-revalidate'
