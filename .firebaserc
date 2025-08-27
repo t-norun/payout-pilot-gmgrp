@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "payout-pilot-gmgrp"
-  }
+    "default": "payout-pilot-gmgrp",
+    "staging": "payout-pilot-gmgrp"
+  },
+  "targets": {},
+  "etags": {}
 }
