@@ -15,7 +15,7 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
-// 明示的に(default)データベースを指定する
-const db = getFirestore(app, '(default)'); 
+// データベース名を指定せずにデフォルトに接続する
+const db = getFirestore(app); 
 
 export { app, auth, db }; // dbをエクスポート

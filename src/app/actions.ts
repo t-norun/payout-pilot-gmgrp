@@ -1,6 +1,6 @@
 
 'use server';
-
+import 'server-only';
 import { revalidatePath } from 'next/cache';
 import { stripe } from '@/lib/stripe';
 import { getUser, updateUser, resetUsers, getOtherUsers, getUserById } from '@/lib/user';
