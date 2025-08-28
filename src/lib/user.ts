@@ -1,4 +1,3 @@
-
 // src/lib/user.ts
 
 import { db } from '@/lib/firebase';
@@ -16,7 +15,7 @@ import {
   Timestamp
 } from 'firebase/firestore';
 import { auth } from '@/lib/firebase';
-import { User as FirebaseUser } from 'firebase/auth';
+import type { User as FirebaseUser } from 'firebase/auth';
 
 // Firestoreのコレクション参照
 const usersCollection = collection(db, 'users');
@@ -52,11 +51,12 @@ function toPlainObject(docData: any): any {
 
 /**
  * Firestoreから現在のユーザー情報を取得、または新規作成する
- * @param firebaseUser - The authenticated Firebase user object.
+ * @param firebaseUser - The authenticated Firebase user object. Can be null.
  */
-export async function getUser(firebaseUser: FirebaseUser): Promise<User | null> {
+export async function getUser(firebaseUser: FirebaseUser | null): Promise<User | null> {
   if (!firebaseUser) {
-    // This function should only be called with an authenticated user.
+    // Return null if no Firebase user is provided.
+    // This allows client-side components to handle the non-authenticated state gracefully.
     return null;
   }
 
