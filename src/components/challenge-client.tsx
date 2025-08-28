@@ -177,29 +177,28 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
     }
   }, [winner, setGameState]);
 
-  useEffect(() => {
-    if (gameState === GameState.Finished && winner && !isPractice) {
-      startTransition(async () => {
+  const handleTaskCompletion = async () => {
+    if (winner && !isPractice) {
         const formData = new FormData();
+        formData.append('userId', user.id);
         formData.append('winnerId', winner.id);
         formData.append('opponentId', opponent.id);
         formData.append('taskAmount', taskAmount.toString());
         const result = await completeTask(formData);
         if (result.error) {
-          toast({ variant: 'destructive', title: 'Error', description: result.error });
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else if (result.success) {
-          toast({ title: 'Task Complete!', description: result.success });
+            toast({ title: 'Task Complete!', description: result.success });
         }
-      });
-    } else if (gameState === GameState.Finished && winner && isPractice) {
+    } else if (winner && isPractice) {
         toast({ title: 'Practice Complete!', description: `${winner.name} finished first!` });
     }
-  }, [gameState, winner, toast, taskAmount, isPractice, opponent.id]);
+  };
 
 
   return (
     <div className="grid w-full grid-cols-1 gap-8 md:grid-cols-2">
-      <UserCard
+       <UserCard
         user={user} 
         inputValue={userInput}
         taskNumber={taskNumber}
@@ -220,6 +219,15 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
         countdown={countdown}
         isPractice={isPractice}
       />
+      {gameState === GameState.Finished && (
+        <div className="md:col-span-2 flex justify-center">
+            <form action={handleTaskCompletion} className='w-full max-w-xs'>
+                 <Button className="w-full" type="submit" disabled={isPending}>
+                    {isPending ? <Loader2 className="animate-spin" /> : 'Claim Reward & Return Home'}
+                </Button>
+            </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -280,7 +288,7 @@ function UserCard({ user, inputValue, taskNumber, isWinner, isLoser, gameState, 
           className="font-mono text-3xl tracking-widest h-16 text-center"
           value={inputValue}
           onChange={handleInputChange}
-          disabled={gameState !== GameState.InProgress}
+          disabled={gameState !== GameState.InProgress || !!winner}
           readOnly={!handleInputChange}
         />
       </CardContent>

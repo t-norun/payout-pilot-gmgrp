@@ -9,6 +9,19 @@ import { collection, getDocs, writeBatch, doc, getDoc } from 'firebase/firestore
 import { db } from '@/lib/firebase';
 import { auth } from '@/lib/firebase';
 
+async function getUserFromForm(formData: FormData): Promise<User> {
+  const userId = formData.get('userId') as string;
+  if (!userId) {
+    throw new Error('User ID is missing from the form submission.');
+  }
+  const user = await getUserById(userId);
+  if (!user) {
+    throw new Error(`User not found for ID: ${userId}`);
+  }
+  return user;
+}
+
+
 async function createStripeAccount(user: User) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   if (!appUrl) {
@@ -34,7 +47,7 @@ async function createStripeAccount(user: User) {
 }
 
 export async function addFundsToWallet(formData: FormData) {
-  const user = await getUser();
+  const user = await getUserFromForm(formData);
   const amount = parseInt(formData.get('amount') as string, 10);
 
   if (isNaN(amount) || amount <= 0) {
@@ -54,10 +67,10 @@ export async function addFundsToWallet(formData: FormData) {
   }
 }
 
-export async function confirmDeposit(paymentIntentId: string) {
+export async function confirmDeposit(paymentIntentId: string, userId: string) {
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
     if (paymentIntent.status === 'succeeded') {
-        const user = await getUser();
+        const user = await getUserById(userId);
         await updateUser({ id: user.id, balance: user.balance + paymentIntent.amount });
         revalidatePath('/');
         return { success: true, newBalance: user.balance + paymentIntent.amount };
@@ -67,7 +80,7 @@ export async function confirmDeposit(paymentIntentId: string) {
 
 
 export async function requestPayout(formData: FormData) {
-  const user = await getUser();
+  const user = await getUserFromForm(formData);
   const amount = parseInt(formData.get('amount') as string, 10);
 
   if (isNaN(amount) || amount <= 0) {
@@ -118,7 +131,7 @@ export async function requestPayout(formData: FormData) {
 }
 
 export async function createTask(formData: FormData) {
-  const user = await getUser();
+  const user = await getUserFromForm(formData);
   const opponentId = formData.get('opponentId') as string;
   const opponent = await getUserById(opponentId);
   const amount = parseInt(formData.get('amount') as string, 10);
@@ -182,7 +195,7 @@ export async function completeTask(formData: FormData) {
     const totalStake = taskAmount + fee;
     const reward = totalStake * 2 * 0.9; // 90% of the total pot
 
-    const user = await getUser();
+    const user = await getUserFromForm(formData);
     const opponentId = formData.get('opponentId') as string;
     const opponent = await getUserById(opponentId);
 

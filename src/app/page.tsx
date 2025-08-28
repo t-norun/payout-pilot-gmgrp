@@ -1,6 +1,6 @@
 
 'use client'
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/context/auth-context";
 import { getUser, getOtherUsers, User } from "@/lib/user";
@@ -8,42 +8,27 @@ import { HomePageClient } from "@/components/home-page-client";
 import { Loader2 } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 
-
-// HomePageClientに渡すためのプレーンなオブジェクト型
-// Firebaseから取得した生のオブジェクトではなく、必要なデータだけを持つ安全な型を定義
-type PlainUser = {
-  id: string;
-  name: string;
-  email: string;
-  avatarUrl: string;
-  balance: number;
-  stripeAccountId: string | null;
-  status: 'available' | 'waiting' | 'in-task';
-  taskAmount: number;
-};
-
-
 export default function Home() {
-  const { user: authUser, loading } = useAuth();
+  const { user: authUser, loading: authLoading } = useAuth();
   const router = useRouter();
   
-  const [user, setUser] = React.useState<User | null>(null);
-  const [otherUsers, setOtherUsers] = React.useState<User[]>([]);
-  const [isStripeConfigured, setIsStripeConfigured] = React.useState(false);
-  const [dataLoading, setDataLoading] = React.useState(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [otherUsers, setOtherUsers] = useState<User[]>([]);
+  const [isStripeConfigured, setIsStripeConfigured] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
 
   useEffect(() => {
-    if (!loading && !authUser) {
+    if (!authLoading && !authUser) {
       router.push('/login');
     } else if (authUser) {
       const fetchData = async () => {
         try {
-          // getUser can return null if user doc doesn't exist yet
-          const userData = await getUser();
+          // Pass authUser to ensure we can create a user doc if it doesn't exist
+          const userData = await getUser(authUser);
           if (!userData) {
-            // User document might still be creating, retry or handle gracefully
-            // For now, we'll wait a bit and retry. A better solution might involve Firestore listeners.
-            setTimeout(() => fetchData(), 1000);
+            // This might happen if the user document is still being created.
+            // A simple retry or a more robust listener-based approach could be used.
+            setTimeout(() => fetchData(), 1000); // Simple retry
             return;
           }
           const otherUsersData = await getOtherUsers();
@@ -56,17 +41,17 @@ export default function Home() {
 
         } catch (error) {
             console.error("Failed to fetch user data:", error);
-            // Handle error, e.g., show a message or redirect
+            // Optionally, handle the error, e.g., show a message or redirect
         } finally {
             setDataLoading(false);
         }
       };
       fetchData();
     }
-  }, [authUser, loading, router]);
+  }, [authUser, authLoading, router]);
 
 
-  if (loading || dataLoading || !user) {
+  if (authLoading || dataLoading || !user || !authUser) {
     return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />

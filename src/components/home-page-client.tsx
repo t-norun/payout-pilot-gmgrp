@@ -111,8 +111,8 @@ export function HomePageClient({ user, otherUsers, isStripeConfigured, authUser 
                   <TaskSetupForm user={user} taskAmount={taskAmount} setTaskAmount={setTaskAmount} />
                 </div>
                 <div className="w-full space-y-8 md:w-1/2">
-                    <AvailablePartners user={user} otherUsers={otherUsers} taskAmount={taskAmount} />
-                    <JoinMatchingPool taskAmount={taskAmount} user={user} />
+                    <AvailablePartners user={user} otherUsers={otherUsers} taskAmount={taskAmount} authUser={authUser} />
+                    <JoinMatchingPool taskAmount={taskAmount} user={user} authUser={authUser} />
                 </div>
             </main>
         </div>
@@ -173,7 +173,7 @@ function TaskSetupForm({ user, taskAmount, setTaskAmount }: { user: AppUser, tas
     );
 }
 
-function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, otherUsers: AppUser[], taskAmount: number }) {
+function AvailablePartners({ user, otherUsers, taskAmount, authUser }: { user: AppUser, otherUsers: AppUser[], taskAmount: number, authUser: FirebaseUser }) {
     const totalAmount = taskAmount + (taskAmount * 0.5);
     const availablePartners = otherUsers.filter(partner => 
         partner.status === 'waiting' && partner.taskAmount === taskAmount
@@ -234,6 +234,7 @@ function AvailablePartners({ user, otherUsers, taskAmount }: { user: AppUser, ot
                     user={user}
                     opponent={selectedOpponent}
                     taskAmount={taskAmount}
+                    authUser={authUser}
                 />
             )}
         </>
@@ -247,9 +248,10 @@ interface AgreementDialogProps {
   user: AppUser;
   opponent: AppUser;
   taskAmount: number;
+  authUser: FirebaseUser;
 }
 
-function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: AgreementDialogProps) {
+function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount, authUser }: AgreementDialogProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -281,6 +283,7 @@ function AgreementDialog({ isOpen, onOpenChange, user, opponent, taskAmount }: A
         }
 
         const formData = new FormData();
+        formData.append('userId', authUser.uid);
         formData.append('amount', taskAmount.toString());
         formData.append('opponentId', opponent.id);
         const result = await createTask(formData);
@@ -499,14 +502,14 @@ function Header({ user, authUser }: { user: AppUser, authUser: FirebaseUser }) {
         </div>
       </div>
       <Elements stripe={stripePromise}>
-        <DepositDialog isOpen={isDepositOpen} onOpenChange={setDepositOpen} />
-        <PayoutDialog isOpen={isPayoutOpen} onOpenChange={setPayoutOpen} user={user} />
+        <DepositDialog isOpen={isDepositOpen} onOpenChange={setDepositOpen} authUser={authUser} />
+        <PayoutDialog isOpen={isPayoutOpen} onOpenChange={setPayoutOpen} user={user} authUser={authUser} />
       </Elements>
     </header>
   );
 }
 
-function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void }) {
+function DepositDialog({ isOpen, onOpenChange, authUser }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void, authUser: FirebaseUser }) {
   const [amount, setAmount] = useState(1000); // $10
   const [isPending, startTransition] = useTransition();
   const stripe = useStripe();
@@ -518,6 +521,7 @@ function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange
     
     startTransition(async () => {
       const formData = new FormData();
+      formData.append('userId', authUser.uid);
       formData.append('amount', amount.toString());
       const res = await addFundsToWallet(formData);
 
@@ -548,7 +552,7 @@ function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange
       }
 
       if (paymentIntent && paymentIntent.id) {
-          const confirmationResult = await confirmDeposit(paymentIntent.id);
+          const confirmationResult = await confirmDeposit(paymentIntent.id, authUser.uid);
           if (confirmationResult.error) {
               toast({ variant: 'destructive', title: 'Confirmation Error', description: confirmationResult.error });
           } else {
@@ -596,7 +600,7 @@ function DepositDialog({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange
   );
 }
 
-function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void, user: AppUser }) {
+function PayoutDialog({ isOpen, onOpenChange, user, authUser }: { isOpen: boolean, onOpenChange: (isOpen: boolean) => void, user: AppUser, authUser: FirebaseUser }) {
   const [amount, setAmount] = useState(user.balance);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -604,6 +608,7 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
   const handlePayout = () => {
     startTransition(async () => {
       const formData = new FormData();
+      formData.append('userId', authUser.uid);
       formData.append('amount', amount.toString());
       const result = await requestPayout(formData);
 
@@ -675,7 +680,7 @@ function PayoutDialog({ isOpen, onOpenChange, user }: { isOpen: boolean, onOpenC
   );
 }
 
-function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppUser }) {
+function JoinMatchingPool({ taskAmount, user, authUser }: { taskAmount: number, user: AppUser, authUser: FirebaseUser }) {
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const totalAmount = taskAmount + taskAmount * 0.5;
@@ -684,7 +689,8 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
         startTransition(async () => {
             const formData = new FormData();
             formData.append('amount', taskAmount.toString());
-            const result = await joinWaitingList(user.id, formData);
+            // Note: joinWaitingList already accepts userId as the first parameter
+            const result = await joinWaitingList(authUser.uid, formData);
 
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -692,7 +698,7 @@ function JoinMatchingPool({ taskAmount, user }: { taskAmount: number, user: AppU
                 toast({ title: 'Success!', description: 'You have been added to the matching pool.' });
             }
         });
-    }, [taskAmount, toast, user.id]);
+    }, [taskAmount, toast, authUser.uid]);
 
     return (
         <Card className="w-full shadow-2xl">

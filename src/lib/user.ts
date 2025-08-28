@@ -52,12 +52,11 @@ function toPlainObject(docData: any): any {
 
 /**
  * Firestoreから現在のユーザー情報を取得、または新規作成する
+ * @param firebaseUser - The authenticated Firebase user object.
  */
-export async function getUser(): Promise<User | null> {
-  const firebaseUser = auth.currentUser;
+export async function getUser(firebaseUser: FirebaseUser): Promise<User | null> {
   if (!firebaseUser) {
-    // This can happen during initial load on the client.
-    // Server-side builds will also hit this. Return null instead of throwing.
+    // This function should only be called with an authenticated user.
     return null;
   }
 
