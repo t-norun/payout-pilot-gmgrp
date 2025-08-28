@@ -1,3 +1,4 @@
+
 // src/lib/user.ts
 
 import { db } from '@/lib/firebase';
@@ -52,10 +53,12 @@ function toPlainObject(docData: any): any {
 /**
  * Firestoreから現在のユーザー情報を取得、または新規作成する
  */
-export async function getUser(): Promise<User> {
+export async function getUser(): Promise<User | null> {
   const firebaseUser = auth.currentUser;
   if (!firebaseUser) {
-    throw new Error("User not authenticated.");
+    // This can happen during initial load on the client.
+    // Server-side builds will also hit this. Return null instead of throwing.
+    return null;
   }
 
   const userRef = doc(usersCollection, firebaseUser.uid);
@@ -67,6 +70,7 @@ export async function getUser(): Promise<User> {
     return toPlainObject(userData) as User;
   } else {
     // 新規ユーザーの場合、Firestoreにデータを追加します。
+    // This might be called multiple times on first login, setDoc is idempotent.
     const newUser: User = {
       id: firebaseUser.uid,
       name: firebaseUser.displayName || 'Guest User',
@@ -77,7 +81,7 @@ export async function getUser(): Promise<User> {
       status: 'available',
       taskAmount: 0,
     };
-    await setDoc(userRef, newUser);
+    await setDoc(userRef, newUser, { merge: true });
     return newUser;
   }
 }
@@ -106,6 +110,7 @@ export async function getUserById(userId: string): Promise<User> {
  */
 export async function getOpponent(): Promise<User | null> {
   const firebaseUser = auth.currentUser;
+  // If no user, we can't get an opponent.
   if (!firebaseUser) return null;
 
   // 現在のユーザーIDを除外するクエリ

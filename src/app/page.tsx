@@ -30,6 +30,7 @@ export default function Home() {
   const [user, setUser] = React.useState<User | null>(null);
   const [otherUsers, setOtherUsers] = React.useState<User[]>([]);
   const [isStripeConfigured, setIsStripeConfigured] = React.useState(false);
+  const [dataLoading, setDataLoading] = React.useState(true);
 
   useEffect(() => {
     if (!loading && !authUser) {
@@ -37,7 +38,14 @@ export default function Home() {
     } else if (authUser) {
       const fetchData = async () => {
         try {
+          // getUser can return null if user doc doesn't exist yet
           const userData = await getUser();
+          if (!userData) {
+            // User document might still be creating, retry or handle gracefully
+            // For now, we'll wait a bit and retry. A better solution might involve Firestore listeners.
+            setTimeout(() => fetchData(), 1000);
+            return;
+          }
           const otherUsersData = await getOtherUsers();
           
           setUser(userData);
@@ -46,8 +54,9 @@ export default function Home() {
           setIsStripeConfigured(!!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
         } catch (error) {
             console.error("Failed to fetch user data:", error);
-            // エラーが発生した場合、ログインページにリダイレクトするか、エラーメッセージを表示する
-            router.push('/login');
+            // Handle error, e.g., show a message or redirect
+        } finally {
+            setDataLoading(false);
         }
       };
       fetchData();
@@ -55,7 +64,7 @@ export default function Home() {
   }, [authUser, loading, router]);
 
 
-  if (loading || !user) {
+  if (loading || dataLoading || !user) {
     return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
