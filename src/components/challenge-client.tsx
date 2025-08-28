@@ -179,17 +179,19 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
 
   const handleTaskCompletion = async () => {
     if (winner && !isPractice) {
-        const formData = new FormData();
-        formData.append('userId', user.id);
-        formData.append('winnerId', winner.id);
-        formData.append('opponentId', opponent.id);
-        formData.append('taskAmount', taskAmount.toString());
-        const result = await completeTask(formData);
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-        } else if (result.success) {
-            toast({ title: 'Task Complete!', description: result.success });
-        }
+        startTransition(async () => {
+            const formData = new FormData();
+            formData.append('userId', user.id);
+            formData.append('winnerId', winner.id);
+            formData.append('opponentId', opponent.id);
+            formData.append('taskAmount', taskAmount.toString());
+            const result = await completeTask(formData);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else if (result.success) {
+                toast({ title: 'Task Complete!', description: result.success });
+            }
+        });
     } else if (winner && isPractice) {
         toast({ title: 'Practice Complete!', description: `${winner.name} finished first!` });
     }
@@ -221,7 +223,7 @@ function TypingTask({ user, opponent, gameState, setGameState, taskAmount, isPra
       />
       {gameState === GameState.Finished && (
         <div className="md:col-span-2 flex justify-center">
-            <form action={handleTaskCompletion} className='w-full max-w-xs'>
+            <form onSubmit={(e) => { e.preventDefault(); handleTaskCompletion(); }} className='w-full max-w-xs'>
                  <Button className="w-full" type="submit" disabled={isPending}>
                     {isPending ? <Loader2 className="animate-spin" /> : 'Claim Reward & Return Home'}
                 </Button>

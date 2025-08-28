@@ -9,6 +9,7 @@ import { collection, getDocs, writeBatch, doc, getDoc } from 'firebase/firestore
 import { db } from '@/lib/firebase';
 import { auth } from '@/lib/firebase';
 
+/** helper: FormData から userId を抜いて Firestore から読み込む */
 async function getUserFromForm(formData: FormData): Promise<User> {
   const userId = formData.get('userId') as string;
   if (!userId) {
@@ -71,6 +72,9 @@ export async function confirmDeposit(paymentIntentId: string, userId: string) {
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
     if (paymentIntent.status === 'succeeded') {
         const user = await getUserById(userId);
+        if (!user) {
+             return { error: 'User not found.' };
+        }
         await updateUser({ id: user.id, balance: user.balance + paymentIntent.amount });
         revalidatePath('/');
         return { success: true, newBalance: user.balance + paymentIntent.amount };

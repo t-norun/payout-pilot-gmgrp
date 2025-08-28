@@ -650,31 +650,35 @@ function PayoutDialog({ isOpen, onOpenChange, user, authUser }: { isOpen: boolea
             Request a payout to your connected bank account. Payouts may take 3-5 business days.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="payout-amount" className="text-right">
-              Amount
-            </Label>
-            <Input
-              id="payout-amount"
-              type="number"
-              value={amount / 100}
-              onChange={handleAmountChange}
-              className="col-span-3"
-              step="0.01"
-              max={user.balance / 100}
-            />
+        <form action={handlePayout}>
+        <input type="hidden" name="userId" value={authUser.uid} />
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="payout-amount" className="text-right">
+                Amount
+              </Label>
+              <Input
+                id="payout-amount"
+                name="amount"
+                type="number"
+                value={amount / 100}
+                onChange={handleAmountChange}
+                className="col-span-3"
+                step="0.01"
+                max={user.balance / 100}
+              />
+            </div>
+            <div className="col-span-4 text-right text-xs text-muted-foreground">
+              Available: {formatCurrency(user.balance)}
+            </div>
           </div>
-          <div className="col-span-4 text-right text-xs text-muted-foreground">
-            Available: {formatCurrency(user.balance)}
-          </div>
-        </div>
-        <DialogFooter>
-          <Button onClick={handlePayout} disabled={isPending || amount <= 0}>
-            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Request Payout of {formatCurrency(amount)}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="submit" disabled={isPending || amount <= 0}>
+              {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Request Payout of {formatCurrency(amount)}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -683,7 +687,6 @@ function PayoutDialog({ isOpen, onOpenChange, user, authUser }: { isOpen: boolea
 function JoinMatchingPool({ taskAmount, user, authUser }: { taskAmount: number, user: AppUser, authUser: FirebaseUser }) {
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
-    const totalAmount = taskAmount + taskAmount * 0.5;
 
     const handleJoin = useCallback(() => {
         startTransition(async () => {
@@ -718,7 +721,7 @@ function JoinMatchingPool({ taskAmount, user, authUser }: { taskAmount: number, 
                 </p>
             </CardContent>
             <CardFooter>
-                 <Button onClick={handleJoin} disabled={isPending || user.balance < totalAmount || user.status === 'waiting'} className="w-full">
+                 <Button onClick={handleJoin} disabled={isPending || user.balance < (taskAmount + taskAmount * 0.5) || user.status === 'waiting'} className="w-full">
                     {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     {user.status === 'waiting' ? 'Waiting for a partner...' : 'Join Matching Pool'}
                  </Button>
@@ -726,5 +729,3 @@ function JoinMatchingPool({ taskAmount, user, authUser }: { taskAmount: number, 
         </Card>
     );
 }
-
-    
