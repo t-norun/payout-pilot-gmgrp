@@ -20,11 +20,19 @@ export default function PracticePage() {
       router.push('/login');
     } else if (authUser) {
       const fetchData = async () => {
+        setLoading(true);
         try {
           const [userData, opponentData] = await Promise.all([
             getUser(),
             getOpponent()
           ]);
+          
+          if (!userData) {
+             // User document might still be creating, retry or handle gracefully
+            setTimeout(() => fetchData(), 1000);
+            return;
+          }
+
           setUser(userData);
           setOpponent(opponentData);
         } catch (error) {

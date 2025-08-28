@@ -51,7 +51,9 @@ export default function Home() {
           setUser(userData);
           setOtherUsers(otherUsersData);
           
-          setIsStripeConfigured(!!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+          const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+          setIsStripeConfigured(!!stripeKey);
+
         } catch (error) {
             console.error("Failed to fetch user data:", error);
             // Handle error, e.g., show a message or redirect
